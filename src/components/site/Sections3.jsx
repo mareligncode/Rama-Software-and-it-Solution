@@ -158,14 +158,14 @@ export function Footer() {
         <div className="grid gap-12 lg:grid-cols-[1.3fr_2.7fr]">
           <div>
             <div className="flex items-center gap-3">
-              <img src={logo} alt="Rama Software & IT Solutions logo" loading="lazy" width={140} height={72} className="h-11 w-auto" />
+              <img src={logo} alt="RAMA Software Your Technology Partner logo" loading="lazy" width={140} height={72} className="h-11 w-auto" />
               <span className="leading-tight">
                 <span className="block font-display text-sm font-bold text-white">RAMA SOFTWARE</span>
-                <span className="block text-[10px] font-semibold uppercase tracking-[0.28em] text-white/50">&amp; IT Solutions</span>
+                <span className="block text-[10px] font-semibold uppercase tracking-[0.2em] text-amber-400">Your Technology Partner</span>
               </span>
             </div>
             <p className="mt-6 max-w-sm text-sm leading-relaxed text-white/55">
-              Enterprise software, network infrastructure and cybersecurity for organisations that cannot afford downtime.
+              RAMA Software Your Technology Partner — Enterprise software, network infrastructure and cybersecurity for organisations that cannot afford downtime.
             </p>
             <div className="mt-7 flex gap-3">
               {[Linkedin, Twitter, Facebook, Youtube].map((Icon, i) => (
@@ -215,7 +215,7 @@ export function Footer() {
         </div>
 
         <div className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-8 text-xs text-white/45 sm:flex-row">
-          <p>© {new Date().getFullYear()} Rama Software &amp; IT Solutions. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} RAMA Software — Your Technology Partner. All rights reserved.</p>
           <div className="flex gap-6">
             <a href="#/privacy-policy" className="transition-colors hover:text-white">Privacy Policy</a>
             <a href="#/terms-of-service" className="transition-colors hover:text-white">Terms of Service</a>

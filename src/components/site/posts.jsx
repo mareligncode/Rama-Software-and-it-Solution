@@ -186,10 +186,10 @@ export function SubHeader() {
     <header className="sticky top-0 z-50 border-b border-border/70 bg-background/85 backdrop-blur-xl">
       <nav className="container-x flex h-20 items-center justify-between gap-4">
         <Link to="/" className="flex items-center gap-3">
-          <img src={logo} alt="Rama Software & IT Solutions logo" className="h-11 w-auto" width={140} height={72} />
+          <img src={logo} alt="RAMA Software Your Technology Partner logo" className="h-11 w-auto" width={140} height={72} />
           <span className="hidden leading-tight sm:block">
             <span className="block font-display text-sm font-bold tracking-tight">RAMA SOFTWARE</span>
-            <span className="block text-[10px] font-semibold uppercase tracking-[0.28em] text-muted-foreground">&amp; IT Solutions</span>
+            <span className="block text-[10px] font-semibold uppercase tracking-[0.2em] text-amber-500">Your Technology Partner</span>
           </span>
         </Link>
         <ul className="hidden items-center gap-1 rounded-full border border-border/70 bg-muted/50 px-2 py-1.5 md:flex">

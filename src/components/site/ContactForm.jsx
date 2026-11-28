@@ -15,19 +15,70 @@ export function ContactForm() {
   })
   const [isSubmitting, setIsSubmitting] = useState(false)
 
+  async function sendTelegramNotification(data) {
+    const token = import.meta.env.VITE_TELEGRAM_BOT_TOKEN
+    let chatId = import.meta.env.VITE_TELEGRAM_CHAT_ID
+
+    if (!token || !chatId) {
+      console.warn("Telegram bot token or chat ID is missing in environment variables.")
+      return
+    }
+
+    // Clean up chatId if it contains labels like "Id:" or whitespace
+    chatId = String(chatId).replace(/^[^\d-]+/, "").trim()
+
+    function escapeHtml(text) {
+      if (!text) return ""
+      return String(text)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+    }
+
+    const htmlText = `<b>📬 New Contact Form Submission</b>\n\n` +
+      `<b>👤 Name:</b> ${escapeHtml(data.full_name)}\n` +
+      `<b>📧 Email:</b> ${escapeHtml(data.email)}\n` +
+      `<b>📞 Phone:</b> ${escapeHtml(data.phone || "Not provided")}\n\n` +
+      `<b>📝 Message:</b>\n${escapeHtml(data.message)}`
+
+    try {
+      const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chat_id: chatId,
+          text: htmlText,
+          parse_mode: "HTML",
+        }),
+      })
+
+      const result = await res.json()
+      if (!res.ok) {
+        console.error("Telegram API Error:", result)
+      }
+    } catch (err) {
+      console.error("Failed to send Telegram notification:", err)
+    }
+  }
+
   async function handleSubmit(e) {
     e.preventDefault()
     setIsSubmitting(true)
 
+    const payload = {
+      full_name: formData.full_name.trim(),
+      email: formData.email.trim(),
+      phone: formData.phone.trim() || null,
+      message: formData.message.trim(),
+    }
+
     try {
-      const { error } = await supabase.from("contact_messages").insert({
-        full_name: formData.full_name.trim(),
-        email: formData.email.trim(),
-        phone: formData.phone.trim() || null,
-        message: formData.message.trim(),
-      })
+      const { error } = await supabase.from("contact_messages").insert(payload)
 
       if (error) throw error
+
+      // Send telegram notification (runs in parallel or after insert)
+      await sendTelegramNotification(payload)
 
       toast.success("Message sent successfully!")
       setFormData({ full_name: "", email: "", phone: "", message: "" })

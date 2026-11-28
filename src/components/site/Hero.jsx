@@ -496,9 +496,9 @@ export function Hero() {
                 repeat: Infinity,
                 ease: [0.25, 0.1, 0.25, 1]
               }}
-              className="block mt-3 text-3xl sm:text-4xl md:text-5xl lg:text-6xl text-white/90 font-light tracking-wide"
+              className="block mt-3 text-2xl sm:text-3xl md:text-4xl lg:text-5xl text-white/90 font-light tracking-wide uppercase"
             >
-              AND IT SOLUTIONS
+              Your Technology Partner
             </motion.span>
           </motion.h1>
 
@@ -550,7 +550,7 @@ export function Hero() {
             }}
             className="mb-8 text-lg leading-relaxed text-white/80 sm:text-xl font-light"
           >
-            <span className="text-[oklch(0.77_0.153_226)] font-semibold">Innovative Digital Solutions</span> for a Smarter Future
+            <span className="text-[oklch(0.77_0.153_226)] font-semibold">RAMA Software Your Technology Partner</span> — Delivering Innovative Digital Solutions for a Smarter Future
           </motion.p>
 
           <motion.div

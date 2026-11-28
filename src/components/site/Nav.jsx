@@ -91,7 +91,7 @@ export function Nav() {
       >
         <nav className="container-x flex h-20 items-center justify-between gap-4">
           <a href="#home" className="flex items-center gap-3">
-            <img src={logo} alt="Rama Software & IT Solutions logo" className="h-11 w-auto" width={140} height={72} />
+            <img src={logo} alt="RAMA Software Your Technology Partner logo" className="h-11 w-auto" width={140} height={72} />
             <span className="hidden leading-tight sm:block 2xl:hidden">
               <span
                 className={cn(
@@ -103,11 +103,11 @@ export function Nav() {
               </span>
               <span
                 className={cn(
-                  "block text-[10px] font-semibold uppercase tracking-[0.28em] transition-colors",
-                  overlay ? "text-white/70" : "text-muted-foreground",
+                  "block text-[10px] font-semibold uppercase tracking-[0.2em] transition-colors text-amber-500",
+                  overlay ? "text-amber-400" : "text-amber-600 dark:text-amber-400",
                 )}
               >
-                &amp; IT Solutions
+                Your Technology Partner
               </span>
             </span>
           </a>

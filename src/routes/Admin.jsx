@@ -175,8 +175,9 @@ function AuthCard() {
           </div>
         </div>
 
-        <h1 className="mt-7 text-2xl font-bold tracking-tight text-white">Rama Executive Suite</h1>
-        <p className="mt-1.5 text-sm text-slate-400">High-assurance administrative gateway.</p>
+        <h1 className="mt-7 text-2xl font-bold tracking-tight text-white">RAMA Software</h1>
+        <p className="mt-1 text-sm font-medium text-amber-400">Your Technology Partner</p>
+        <p className="mt-1 text-xs text-slate-400">High-assurance administrative gateway.</p>
 
         <form onSubmit={submit} className="mt-8 space-y-4">
           <div className="space-y-1.5">
@@ -461,10 +462,10 @@ function Dashboard({ email, userId }) {
             {sidebarOpen && (
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <span className="font-bold tracking-tight text-base text-slate-900 dark:text-white">RAMA</span>
+                  <span className="font-bold tracking-tight text-base text-slate-900 dark:text-white">RAMA SOFTWARE</span>
                   <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 uppercase tracking-wider">PRO</span>
                 </div>
-                <p className="text-[11px] text-slate-400 dark:text-slate-500 tracking-wide font-medium">Enterprise Suite</p>
+                <p className="text-[10px] text-amber-600 dark:text-amber-400/90 tracking-wide font-semibold">Your Technology Partner</p>
               </div>
             )}
           </div>
@@ -761,7 +762,7 @@ function Dashboard({ email, userId }) {
                     </span>
                   </div>
                   <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
-                    Welcome to Rama Executive Hub
+                    RAMA Software — Your Technology Partner
                   </h1>
                   <p className="mt-1 text-sm text-slate-300 max-w-xl">
                     Unified platform control for corporate payroll, workforce management, official documents, communications, and projects.
