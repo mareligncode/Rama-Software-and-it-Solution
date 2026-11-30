@@ -124,10 +124,11 @@ function getExtraData(template) {
   }
 }
 
-// Helper to generate the next auto-incrementing reference number with "RAMA-" prefix
+// Helper to generate the next auto-incrementing reference number in "RAM-05/19" format
 export function getNextLetterReference(existingLetters = []) {
-  const currentYear = new Date().getFullYear()
+  const ethYear = "19"
   let maxSeq = 0
+  let hasFoundSequence = false
 
   let allLetters = Array.isArray(existingLetters) ? [...existingLetters] : []
   try {
@@ -146,37 +147,54 @@ export function getNextLetterReference(existingLetters = []) {
     const ref = (l?.reference_number || l?.ref || "").trim()
     if (!ref) return
 
+    // Match RAM-NN/YY or RAMA-NN/YY (e.g. RAM-05/19, RAM-06/19, RAM-12/19)
+    const matchSlash = ref.match(/RAM[A]?-(\d+)\/(?:\d+)/i)
+    if (matchSlash && matchSlash[1]) {
+      const num = parseInt(matchSlash[1], 10)
+      if (!isNaN(num)) {
+        hasFoundSequence = true
+        if (num > maxSeq) maxSeq = num
+      }
+      return
+    }
+
     // Match RAMA-YYYY-NNN (e.g. RAMA-2026-001)
     const matchYear = ref.match(/RAMA-(?:\d{4})-(\d+)/i)
     if (matchYear && matchYear[1]) {
       const num = parseInt(matchYear[1], 10)
-      if (!isNaN(num) && num > maxSeq) maxSeq = num
+      if (!isNaN(num) && num > maxSeq) {
+        maxSeq = num
+        hasFoundSequence = true
+      }
       return
     }
 
-    // Match RAMA-NNN (e.g. RAMA-001)
-    const matchDirect = ref.match(/RAMA-(\d+)/i)
+    // Match RAMA-NNN or RAM-NNN
+    const matchDirect = ref.match(/RAM[A]?-(\d+)/i)
     if (matchDirect && matchDirect[1]) {
       const num = parseInt(matchDirect[1], 10)
-      if (!isNaN(num) && num > maxSeq) maxSeq = num
+      if (!isNaN(num) && num > maxSeq) {
+        maxSeq = num
+        hasFoundSequence = true
+      }
       return
     }
 
-    // Match legacy REF-YYYY-NNN (e.g. REF-2026-089)
-    const matchLegacy = ref.match(/REF-(?:\d{4})-(\d+)/i)
-    if (matchLegacy && matchLegacy[1]) {
-      const num = parseInt(matchLegacy[1], 10)
-      if (!isNaN(num) && num > maxSeq && num < 1000) maxSeq = num
+    // If legacy REF-2026-2235 or similar is present, treat as the base 05 sequence
+    if (ref === "REF-2026-2235" || ref.match(/REF-(?:\d{4})-(\d+)/i)) {
+      hasFoundSequence = true
+      if (maxSeq < 5) maxSeq = 5
       return
     }
   })
 
-  if (maxSeq === 0 && allLetters.length > 0) {
-    maxSeq = allLetters.length
+  // Start from sequence 5 (format: RAM-05/19)
+  if (!hasFoundSequence || maxSeq < 5) {
+    return `RAM-05/${ethYear}`
   }
 
   const nextSeq = maxSeq + 1
-  return `RAMA-${currentYear}-${String(nextSeq).padStart(3, "0")}`
+  return `RAM-${String(nextSeq).padStart(2, "0")}/${ethYear}`
 }
 
 export default function Letters() {
@@ -302,6 +320,7 @@ export default function Letters() {
         console.warn("Could not fetch generated_letters:", err)
       }
 
+      let hasLegacyMigrations = false
       try {
         const local = localStorage.getItem("rama_generated_letters")
         if (local) {
@@ -315,6 +334,31 @@ export default function Letters() {
         }
       } catch {
         // ignore
+      }
+
+      // Format alignment: Migrate any legacy REF-2026-2235 reference to RAM-05/19
+      dbData = dbData.map((l) => {
+        const currentRef = (l.reference_number || "").trim()
+        if (currentRef === "REF-2026-2235") {
+          hasLegacyMigrations = true
+          return {
+            ...l,
+            reference_number: "RAM-05/19",
+            variables_data: {
+              ...(l.variables_data || {}),
+              reference_number: "RAM-05/19",
+            },
+          }
+        }
+        return l
+      })
+
+      if (hasLegacyMigrations) {
+        try {
+          localStorage.setItem("rama_generated_letters", JSON.stringify(dbData))
+        } catch {
+          // ignore
+        }
       }
 
       return dbData
@@ -1255,7 +1299,7 @@ export default function Letters() {
             if (open) {
               setGenerateForm((prev) => ({
                 ...prev,
-                reference_number: prev.reference_number?.startsWith("RAMA-")
+                reference_number: prev.reference_number?.startsWith("RAM-")
                   ? prev.reference_number
                   : getNextLetterReference(generatedLetters),
               }))
@@ -1394,13 +1438,13 @@ export default function Letters() {
                           className="text-[10px] text-blue-600 hover:text-blue-800 font-semibold inline-flex items-center gap-0.5"
                           title="Generate auto-incremented reference"
                         >
-                          Auto: RAMA-
+                          Auto: RAM-
                         </button>
                       </div>
                       <Input
                         value={generateForm.reference_number}
                         onChange={(e) => setGenerateForm({ ...generateForm, reference_number: e.target.value })}
-                        placeholder="e.g. RAMA-2026-001"
+                        placeholder="e.g. RAM-05/19"
                         className="mt-1 font-mono font-semibold"
                       />
                     </div>

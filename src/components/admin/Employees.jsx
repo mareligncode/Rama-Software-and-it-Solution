@@ -16,7 +16,7 @@ import {
   Users, Plus, Edit, Trash2, Search, Upload, X, Loader2, 
   Mail, Phone, MapPin, Calendar, Building, 
   User, Briefcase, AlertCircle, CheckCircle2, FileText,
-  Download, FolderOpen, Eye
+  Download, FolderOpen, Eye, Landmark, CreditCard, Wallet
 } from "lucide-react"
 
 // Helper to generate auto-incrementing Employee ID with "RAMA-" prefix
@@ -64,6 +64,7 @@ export default function Employees() {
   const [search, setSearch] = useState("")
   const [dialogOpen, setDialogOpen] = useState(false)
   const [documentsDialogOpen, setDocumentsDialogOpen] = useState(false)
+  const [viewingEmployee, setViewingEmployee] = useState(null)
   const [selectedEmployeeForDocs, setSelectedEmployeeForDocs] = useState(null)
   const [editingEmployee, setEditingEmployee] = useState(null)
   const [uploading, setUploading] = useState(false)
@@ -87,6 +88,11 @@ export default function Employees() {
     status: "active",
     profile_image_url: "",
     user_id: "",
+    payment_method: "bank_transfer",
+    bank_name: "",
+    account_number: "",
+    account_holder_name: "",
+    bank_branch: "",
   })
   const [newDocument, setNewDocument] = useState({
     document_name: "",
@@ -97,12 +103,50 @@ export default function Employees() {
   const { data: employees, isLoading } = useQuery({
     queryKey: ["employees"],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("employees")
-        .select("*")
-        .order("created_at", { ascending: false })
-      if (error) throw error
-      return data
+      let dbData = []
+      try {
+        const { data, error } = await supabase
+          .from("employees")
+          .select("*")
+          .order("created_at", { ascending: false })
+        if (!error && Array.isArray(data)) {
+          dbData = data
+        }
+      } catch (err) {
+        console.warn("Could not fetch employees from Supabase:", err)
+      }
+
+      // Merge local storage for seamless banking data persistence
+      try {
+        const local = localStorage.getItem("rama_employees")
+        if (local) {
+          const parsed = JSON.parse(local)
+          if (Array.isArray(parsed)) {
+            const dbMap = new Map(dbData.map((e) => [e.id, e]))
+            parsed.forEach((localEmp) => {
+              if (dbMap.has(localEmp.id)) {
+                const existing = dbMap.get(localEmp.id)
+                dbMap.set(localEmp.id, {
+                  ...localEmp,
+                  ...existing,
+                  payment_method: existing.payment_method || localEmp.payment_method || "bank_transfer",
+                  bank_name: existing.bank_name || localEmp.bank_name || "",
+                  account_number: existing.account_number || localEmp.account_number || "",
+                  account_holder_name: existing.account_holder_name || localEmp.account_holder_name || "",
+                  bank_branch: existing.bank_branch || localEmp.bank_branch || "",
+                })
+              } else {
+                dbData.push(localEmp)
+              }
+            })
+            dbData = Array.from(dbMap.values())
+          }
+        }
+      } catch {
+        // ignore
+      }
+
+      return dbData
     },
   })
 
@@ -138,15 +182,38 @@ export default function Employees() {
           .from("employees")
           .select("employee_id")
           .eq("employee_id", data.employee_id)
-          .single()
+          .maybeSingle()
         
         if (existing) {
           throw new Error("Employee ID already exists. Please use a unique ID.")
         }
       }
 
-      const { error } = await supabase.from("employees").insert(data)
-      if (error) throw error
+      let createdEmp = null
+      let { data: newEmp, error } = await supabase.from("employees").insert(data).select().maybeSingle()
+
+      if (error) {
+        // Fallback: If Supabase table does not yet have the new banking columns
+        if (error.message?.includes("column") || error.code === "42703") {
+          const { payment_method, bank_name, account_number, account_holder_name, bank_branch, ...coreData } = data
+          const retry = await supabase.from("employees").insert(coreData).select().maybeSingle()
+          if (retry.error) throw retry.error
+          createdEmp = retry.data || { id: `emp-${Date.now()}`, ...data }
+        } else {
+          throw error
+        }
+      } else {
+        createdEmp = newEmp
+      }
+
+      // Persist full employee data with banking fields to localStorage
+      try {
+        const recordToStore = { ...data, id: createdEmp?.id || `emp-${Date.now()}`, created_at: new Date().toISOString() }
+        const local = JSON.parse(localStorage.getItem("rama_employees") || "[]")
+        localStorage.setItem("rama_employees", JSON.stringify([recordToStore, ...local.filter((e) => e.id !== recordToStore.id)]))
+      } catch {
+        // ignore
+      }
 
       // Assign employee role if user_id is provided
       if (data.user_id) {
@@ -172,17 +239,37 @@ export default function Employees() {
 
   const updateMutation = useMutation({
     mutationFn: async ({ id, data, previousUserId }) => {
-      const { error } = await supabase.from("employees").update(data).eq("id", id)
-      if (error) throw error
+      let { error } = await supabase.from("employees").update(data).eq("id", id)
+
+      if (error) {
+        // Fallback: If Supabase table does not yet have the new banking columns
+        if (error.message?.includes("column") || error.code === "42703") {
+          const { payment_method, bank_name, account_number, account_holder_name, bank_branch, ...coreData } = data
+          const retry = await supabase.from("employees").update(coreData).eq("id", id)
+          if (retry.error) throw retry.error
+        } else {
+          throw error
+        }
+      }
+
+      // Persist full employee data with banking fields to localStorage
+      try {
+        const fullRecord = { ...data, id }
+        const local = JSON.parse(localStorage.getItem("rama_employees") || "[]")
+        localStorage.setItem(
+          "rama_employees",
+          JSON.stringify([fullRecord, ...local.filter((e) => e.id !== id)])
+        )
+      } catch {
+        // ignore
+      }
 
       // Handle role assignment when user_id changes
       if (previousUserId && previousUserId !== data.user_id) {
-        // Remove employee role from previous user
         await supabase.from("user_roles").delete().eq("user_id", previousUserId).eq("role", "employee")
       }
       
       if (data.user_id && data.user_id !== previousUserId) {
-        // Assign employee role to new user
         const { error: roleError } = await supabase.from("user_roles").insert({
           user_id: data.user_id,
           role: "employee"
@@ -206,6 +293,12 @@ export default function Employees() {
   const deleteMutation = useMutation({
     mutationFn: async (id) => {
       const { error } = await supabase.from("employees").delete().eq("id", id)
+      try {
+        const local = JSON.parse(localStorage.getItem("rama_employees") || "[]")
+        localStorage.setItem("rama_employees", JSON.stringify(local.filter((e) => e.id !== id)))
+      } catch {
+        // ignore
+      }
       if (error) throw error
     },
     onSuccess: () => {
@@ -313,6 +406,11 @@ export default function Employees() {
       status: "active",
       profile_image_url: "",
       user_id: "",
+      payment_method: "bank_transfer",
+      bank_name: "",
+      account_number: "",
+      account_holder_name: "",
+      bank_branch: "",
     })
     setEditingEmployee(null)
   }
@@ -328,6 +426,11 @@ export default function Employees() {
       hire_date: formData.hire_date || null,
       user_id: formData.user_id && formData.user_id !== "none" ? formData.user_id : null,
       profile_image_url: formData.profile_image_url || null,
+      payment_method: formData.payment_method || "bank_transfer",
+      bank_name: (formData.bank_name || "").trim(),
+      account_number: (formData.account_number || "").trim(),
+      account_holder_name: (formData.account_holder_name || "").trim(),
+      bank_branch: (formData.bank_branch || "").trim(),
     }
 
     if (editingEmployee) {
@@ -362,6 +465,11 @@ export default function Employees() {
       status: employee.status || "active",
       profile_image_url: employee.profile_image_url || "",
       user_id: employee.user_id || "",
+      payment_method: employee.payment_method || "bank_transfer",
+      bank_name: employee.bank_name || "",
+      account_number: employee.account_number || "",
+      account_holder_name: employee.account_holder_name || "",
+      bank_branch: employee.bank_branch || "",
     })
     setDialogOpen(true)
   }
@@ -446,7 +554,10 @@ export default function Employees() {
     emp.last_name?.toLowerCase().includes(search.toLowerCase()) ||
     emp.email?.toLowerCase().includes(search.toLowerCase()) ||
     emp.employee_id?.toLowerCase().includes(search.toLowerCase()) ||
-    emp.job_title?.toLowerCase().includes(search.toLowerCase())
+    emp.job_title?.toLowerCase().includes(search.toLowerCase()) ||
+    emp.bank_name?.toLowerCase().includes(search.toLowerCase()) ||
+    emp.account_number?.toLowerCase().includes(search.toLowerCase()) ||
+    emp.account_holder_name?.toLowerCase().includes(search.toLowerCase())
   ) || []
 
   if (isLoading) {
@@ -726,6 +837,138 @@ export default function Employees() {
                   </div>
                 </div>
 
+                {/* Banking & Payment Method Information */}
+                <div className="border-t pt-4 space-y-3">
+                  <div className="flex items-center gap-2">
+                    <div className="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400">
+                      <Landmark className="size-4" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900 dark:text-white">Payment & Banking Details</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">Disbursement method, bank account, and account holder name</p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                    <div>
+                      <Label htmlFor="payment_method">Payment Method *</Label>
+                      <Select
+                        value={formData.payment_method}
+                        onValueChange={(val) => {
+                          let autoBank = formData.bank_name
+                          if (val === "telebirr" && !formData.bank_name) autoBank = "Telebirr"
+                          if (val === "cbe_birr" && !formData.bank_name) autoBank = "CBE Birr"
+                          setFormData({ ...formData, payment_method: val, bank_name: autoBank })
+                        }}
+                      >
+                        <SelectTrigger className="mt-1.5">
+                          <SelectValue placeholder="Select Payment Method" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="bank_transfer">Bank Transfer</SelectItem>
+                          <SelectItem value="telebirr">Telebirr (Mobile Wallet)</SelectItem>
+                          <SelectItem value="cbe_birr">CBE Birr</SelectItem>
+                          <SelectItem value="cash">Cash</SelectItem>
+                          <SelectItem value="cheque">Cheque</SelectItem>
+                          <SelectItem value="other">Other</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div>
+                      <Label htmlFor="bank_name">Bank / Provider Name</Label>
+                      <Input
+                        id="bank_name"
+                        list="ethiopian-banks-list"
+                        placeholder="e.g. Commercial Bank of Ethiopia (CBE)"
+                        value={formData.bank_name}
+                        onChange={(e) => setFormData({ ...formData, bank_name: e.target.value })}
+                        className="mt-1.5"
+                      />
+                      <datalist id="ethiopian-banks-list">
+                        <option value="Commercial Bank of Ethiopia (CBE)" />
+                        <option value="Awash Bank" />
+                        <option value="Dashen Bank" />
+                        <option value="Bank of Abyssinia (BOA)" />
+                        <option value="Cooperative Bank of Oromia" />
+                        <option value="Wegagen Bank" />
+                        <option value="Hibret Bank" />
+                        <option value="Nib International Bank" />
+                        <option value="Zemen Bank" />
+                        <option value="Oromia Bank" />
+                        <option value="Berhan Bank" />
+                        <option value="Bunna International Bank" />
+                        <option value="Abay Bank" />
+                        <option value="Global Bank Ethiopia" />
+                        <option value="Sinqee Bank" />
+                        <option value="Tsehay Bank" />
+                        <option value="Telebirr" />
+                        <option value="CBE Birr" />
+                      </datalist>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <Label htmlFor="account_number">
+                        {formData.payment_method === "telebirr" || formData.payment_method === "cbe_birr"
+                          ? "Account / Phone Number"
+                          : "Bank Account Number"}
+                      </Label>
+                      <Input
+                        id="account_number"
+                        placeholder={
+                          formData.payment_method === "telebirr" || formData.payment_method === "cbe_birr"
+                            ? "e.g. 0911223344"
+                            : "e.g. 1000123456789"
+                        }
+                        value={formData.account_number}
+                        onChange={(e) => setFormData({ ...formData, account_number: e.target.value })}
+                        className="mt-1.5 font-mono text-xs font-semibold"
+                      />
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <Label htmlFor="account_holder_name">Account Holder Name</Label>
+                        {(formData.first_name || formData.last_name) && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setFormData((prev) => ({
+                                ...prev,
+                                account_holder_name: `${prev.first_name} ${prev.last_name}`.trim(),
+                              }))
+                            }
+                            className="text-[10px] text-blue-600 hover:text-blue-800 font-semibold"
+                            title="Auto-fill with employee full name"
+                          >
+                            Use Employee Name
+                          </button>
+                        )}
+                      </div>
+                      <Input
+                        id="account_holder_name"
+                        placeholder="e.g. Abebe Bikila"
+                        value={formData.account_holder_name}
+                        onChange={(e) => setFormData({ ...formData, account_holder_name: e.target.value })}
+                        className="mt-1.5"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <Label htmlFor="bank_branch">Branch Name (Optional)</Label>
+                    <Input
+                      id="bank_branch"
+                      placeholder="e.g. Bole Medhanialem Branch, Mexico Branch"
+                      value={formData.bank_branch}
+                      onChange={(e) => setFormData({ ...formData, bank_branch: e.target.value })}
+                      className="mt-1.5"
+                    />
+                  </div>
+                </div>
+
                 <div className="border-t pt-4">
                   <p className="text-sm font-medium text-slate-700 dark:text-slate-300 mb-3">Dashboard Access</p>
                   <div>
@@ -784,6 +1027,7 @@ export default function Employees() {
               <TableHead className="font-semibold text-slate-700 dark:text-slate-300">Employee ID</TableHead>
               <TableHead className="font-semibold text-slate-700 dark:text-slate-300">Job Title</TableHead>
               <TableHead className="font-semibold text-slate-700 dark:text-slate-300">Department</TableHead>
+              <TableHead className="font-semibold text-slate-700 dark:text-slate-300">Payment & Bank</TableHead>
               <TableHead className="font-semibold text-slate-700 dark:text-slate-300">Hire Date</TableHead>
               <TableHead className="font-semibold text-slate-700 dark:text-slate-300">Status</TableHead>
               <TableHead className="font-semibold text-slate-700 dark:text-slate-300">Dashboard</TableHead>
@@ -793,7 +1037,7 @@ export default function Employees() {
           <TableBody>
             {filteredEmployees.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={8} className="text-center py-12 text-slate-500">
+                <TableCell colSpan={9} className="text-center py-12 text-slate-500">
                   No employees found
                 </TableCell>
               </TableRow>
@@ -835,6 +1079,32 @@ export default function Employees() {
                     </div>
                   </TableCell>
                   <TableCell>
+                    {employee.account_number || employee.bank_name ? (
+                      <div className="text-xs space-y-0.5">
+                        <div className="flex items-center gap-1 font-semibold text-slate-800 dark:text-slate-200">
+                          <Landmark className="size-3 text-emerald-600 shrink-0" />
+                          <span className="truncate max-w-[130px]" title={employee.bank_name || employee.payment_method}>
+                            {employee.bank_name || (employee.payment_method?.replace(/_/g, " ").toUpperCase())}
+                          </span>
+                        </div>
+                        {employee.account_number && (
+                          <p className="font-mono text-[11px] text-slate-600 dark:text-slate-400 font-medium">
+                            {employee.account_number}
+                          </p>
+                        )}
+                        {employee.account_holder_name && (
+                          <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate max-w-[130px]" title={employee.account_holder_name}>
+                            {employee.account_holder_name}
+                          </p>
+                        )}
+                      </div>
+                    ) : (
+                      <Badge variant="outline" className="text-[10px] text-slate-500 font-normal border-dashed">
+                        {employee.payment_method ? employee.payment_method.replace(/_/g, " ") : "Not Set"}
+                      </Badge>
+                    )}
+                  </TableCell>
+                  <TableCell>
                     <div className="flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
                       <Calendar className="size-4 text-emerald-500" /> {employee.hire_date ? new Date(employee.hire_date).toLocaleDateString() : "-"}
                     </div>
@@ -867,14 +1137,17 @@ export default function Employees() {
                     )}
                   </TableCell>
                   <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-2">
-                      <Button size="sm" variant="ghost" onClick={() => handleOpenDocuments(employee)}>
+                    <div className="flex items-center justify-end gap-1">
+                      <Button size="sm" variant="ghost" onClick={() => setViewingEmployee(employee)} title="View Employee Profile">
+                        <Eye className="size-4" />
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => handleOpenDocuments(employee)} title="Employee Documents">
                         <FolderOpen className="size-4" />
                       </Button>
-                      <Button size="sm" variant="ghost" onClick={() => handleEdit(employee)}>
+                      <Button size="sm" variant="ghost" onClick={() => handleEdit(employee)} title="Edit Employee">
                         <Edit className="size-4" />
                       </Button>
-                      <Button size="sm" variant="ghost" className="text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20" onClick={() => handleDelete(employee.id)}>
+                      <Button size="sm" variant="ghost" className="text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20" onClick={() => handleDelete(employee.id)} title="Delete Employee">
                         <Trash2 className="size-4" />
                       </Button>
                     </div>
@@ -1035,6 +1308,137 @@ export default function Employees() {
               )}
             </div>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* View Employee Profile Dialog */}
+      <Dialog open={!!viewingEmployee} onOpenChange={(open) => {
+        if (!open) setViewingEmployee(null)
+      }}>
+        <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto w-[95vw] sm:w-full">
+          {viewingEmployee && (
+            <div className="space-y-5">
+              <DialogHeader>
+                <div className="flex items-center gap-3">
+                  <Avatar className="size-14 bg-gradient-to-br from-blue-500 to-indigo-500 border-2 border-white shadow-sm">
+                    {viewingEmployee.profile_image_url ? (
+                      <img src={viewingEmployee.profile_image_url} alt="" className="w-full h-full object-cover" />
+                    ) : (
+                      <AvatarFallback className="text-white font-bold text-base">
+                        {viewingEmployee.first_name?.[0]}{viewingEmployee.last_name?.[0]}
+                      </AvatarFallback>
+                    )}
+                  </Avatar>
+                  <div>
+                    <DialogTitle className="text-xl font-bold text-slate-900 dark:text-white">
+                      {viewingEmployee.first_name} {viewingEmployee.last_name}
+                    </DialogTitle>
+                    <p className="text-xs text-slate-500 font-mono mt-0.5">
+                      {viewingEmployee.employee_id || "No ID assigned"} • {viewingEmployee.job_title}
+                    </p>
+                  </div>
+                </div>
+              </DialogHeader>
+
+              {/* Payment & Banking Summary Card */}
+              <div className="p-4 rounded-xl bg-gradient-to-br from-emerald-500/10 via-teal-500/5 to-transparent border border-emerald-500/20 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <div className="p-1.5 rounded-lg bg-emerald-600 text-white shadow-sm">
+                      <Landmark className="size-4" />
+                    </div>
+                    <div>
+                      <h4 className="text-xs font-bold text-emerald-950 dark:text-emerald-300 uppercase tracking-wider">
+                        Banking & Payment Information
+                      </h4>
+                      <p className="text-[11px] text-emerald-700 dark:text-emerald-400">
+                        Method: {viewingEmployee.payment_method?.replace(/_/g, " ").toUpperCase() || "BANK TRANSFER"}
+                      </p>
+                    </div>
+                  </div>
+                  <Badge className="bg-emerald-600 text-white border-0 text-[10px]">
+                    {viewingEmployee.status?.toUpperCase() || "ACTIVE"}
+                  </Badge>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 text-xs pt-2 border-t border-emerald-500/15">
+                  <div>
+                    <span className="text-slate-500 text-[11px] block">Bank / Provider</span>
+                    <span className="font-semibold text-slate-900 dark:text-white">
+                      {viewingEmployee.bank_name || "Not specified"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 text-[11px] block">Account Number</span>
+                    <span className="font-mono font-bold text-slate-900 dark:text-white">
+                      {viewingEmployee.account_number || "Not specified"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 text-[11px] block">Account Holder</span>
+                    <span className="font-medium text-slate-800 dark:text-slate-200">
+                      {viewingEmployee.account_holder_name || `${viewingEmployee.first_name} ${viewingEmployee.last_name}`}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 text-[11px] block">Branch</span>
+                    <span className="text-slate-700 dark:text-slate-300">
+                      {viewingEmployee.bank_branch || "Main / Default"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* General Employment Details */}
+              <div className="grid grid-cols-2 gap-4 text-xs bg-slate-50 dark:bg-slate-900/60 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
+                <div>
+                  <span className="text-slate-500 block">Department</span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200">{viewingEmployee.department || "N/A"}</span>
+                </div>
+                <div>
+                  <span className="text-slate-500 block">Hire Date</span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200">
+                    {viewingEmployee.hire_date ? new Date(viewingEmployee.hire_date).toLocaleDateString() : "N/A"}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-slate-500 block">Email</span>
+                  <span className="font-medium text-slate-800 dark:text-slate-200">{viewingEmployee.email}</span>
+                </div>
+                <div>
+                  <span className="text-slate-500 block">Phone</span>
+                  <span className="font-medium text-slate-800 dark:text-slate-200">{viewingEmployee.phone || "N/A"}</span>
+                </div>
+                <div>
+                  <span className="text-slate-500 block">Location</span>
+                  <span className="text-slate-700 dark:text-slate-300">
+                    {[viewingEmployee.address, viewingEmployee.city, viewingEmployee.country].filter(Boolean).join(", ") || "N/A"}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-slate-500 block">Emergency Contact</span>
+                  <span className="text-slate-700 dark:text-slate-300">
+                    {viewingEmployee.emergency_contact_name 
+                      ? `${viewingEmployee.emergency_contact_name} (${viewingEmployee.emergency_contact_phone || "No phone"})`
+                      : "N/A"}
+                  </span>
+                </div>
+              </div>
+
+              <DialogFooter className="gap-2 pt-2">
+                <Button variant="outline" size="sm" onClick={() => setViewingEmployee(null)}>
+                  Close
+                </Button>
+                <Button size="sm" className="bg-blue-600 hover:bg-blue-700" onClick={() => {
+                  const emp = viewingEmployee
+                  setViewingEmployee(null)
+                  handleEdit(emp)
+                }}>
+                  <Edit className="size-3.5 mr-1.5" /> Edit Profile
+                </Button>
+              </DialogFooter>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>

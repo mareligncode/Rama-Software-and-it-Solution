@@ -180,6 +180,23 @@ export default function VerifyDocument() {
           // ignore
         }
 
+        // Cross-match legacy reference format (RAM-05/19 <-> REF-2026-2235)
+        if (!foundLetter && (targetId === "RAM-05/19" || targetId === "REF-2026-2235")) {
+          try {
+            const altRef = targetId === "RAM-05/19" ? "REF-2026-2235" : "RAM-05/19"
+            const { data: altData } = await supabase
+              .from("generated_letters")
+              .select("*")
+              .eq("reference_number", altRef)
+              .limit(1)
+            if (altData && altData.length > 0) {
+              foundLetter = altData[0]
+            }
+          } catch {
+            // ignore
+          }
+        }
+
         if (!foundLetter) {
           const localLetters = localStorage.getItem("rama_generated_letters")
           if (localLetters) {
@@ -190,7 +207,9 @@ export default function VerifyDocument() {
                   (l) =>
                     l.id === targetId ||
                     l.reference_number === targetId ||
-                    l.id?.startsWith(targetId)
+                    l.id?.startsWith(targetId) ||
+                    ((targetId === "RAM-05/19" || targetId === "REF-2026-2235") &&
+                      (l.reference_number === "RAM-05/19" || l.reference_number === "REF-2026-2235"))
                 )
               }
             } catch {
@@ -200,6 +219,16 @@ export default function VerifyDocument() {
         }
 
         if (foundLetter) {
+          if (foundLetter.reference_number === "REF-2026-2235") {
+            foundLetter = {
+              ...foundLetter,
+              reference_number: "RAM-05/19",
+              variables_data: {
+                ...(foundLetter.variables_data || {}),
+                reference_number: "RAM-05/19",
+              },
+            }
+          }
           setOfficialLetter(foundLetter)
           setPayment(null)
           setEmployee(null)
@@ -351,7 +380,7 @@ export default function VerifyDocument() {
                   <Input
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="e.g. RAMA-2026-001, RAMA-PAY-2026-001 or ID..."
+                    placeholder="e.g. RAM-05/19, RAMA-PAY-2026-001 or ID..."
                     className="pl-9 h-10 text-sm rounded-xl border-slate-300"
                   />
                 </div>

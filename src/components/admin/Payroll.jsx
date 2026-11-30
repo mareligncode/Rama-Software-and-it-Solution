@@ -435,6 +435,7 @@ export default function Payroll() {
       ...prev,
       employee_id: empId,
       basic_salary: basicSalary,
+      payment_method: emp.payment_method || prev.payment_method || "bank_transfer",
       pension_deduction: autoPension,
       tax_deduction: autoTax,
     }))
@@ -455,6 +456,7 @@ export default function Payroll() {
       ...initialSalaryForm,
       employee_id: emp.id,
       basic_salary: basicSalary,
+      payment_method: emp.payment_method || "bank_transfer",
       pension_deduction: autoPension,
       tax_deduction: autoTax,
       payment_status: "paid",
@@ -2462,6 +2464,34 @@ export default function Payroll() {
                 </Select>
               </div>
             </div>
+
+            {/* Employee Banking Information Banner if available */}
+            {(() => {
+              const selEmp = employees.find((e) => e.id === salaryForm.employee_id)
+              if (!selEmp || (!selEmp.bank_name && !selEmp.account_number)) return null
+              return (
+                <div className="p-3 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-xs flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <div className="p-1.5 rounded-lg bg-emerald-600 text-white">
+                      <Landmark className="size-4" />
+                    </div>
+                    <div>
+                      <p className="font-semibold text-emerald-950 dark:text-emerald-200">
+                        Disbursement Account: {selEmp.bank_name || selEmp.payment_method?.replace(/_/g, " ").toUpperCase()}
+                      </p>
+                      <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-mono">
+                        {selEmp.account_number && `Account: ${selEmp.account_number}`}
+                        {selEmp.account_holder_name && ` • Holder: ${selEmp.account_holder_name}`}
+                        {selEmp.bank_branch && ` • Branch: ${selEmp.bank_branch}`}
+                      </p>
+                    </div>
+                  </div>
+                  <Badge variant="outline" className="text-[10px] bg-white dark:bg-slate-900 border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300">
+                    {selEmp.payment_method ? selEmp.payment_method.replace(/_/g, " ").toUpperCase() : "BANK"}
+                  </Badge>
+                </div>
+              )
+            })()}
 
             {/* Row 1.5: Payment Date and Pay Period Dates */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

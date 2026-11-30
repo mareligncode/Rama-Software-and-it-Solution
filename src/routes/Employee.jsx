@@ -13,7 +13,7 @@ import {
   Loader2, LogOut, LayoutDashboard, CheckCircle2, Clock, Calendar,
   User, Menu, Bell, TrendingUp, CheckCircle, FileText, Settings,
   Mail, Phone, MapPin, Building, Key, Save, StickyNote, Sun, Moon,
-  Download, Eye, MessageCircle, X, Coins, Printer, Award, ShieldCheck,
+  Download, Eye, MessageCircle, X, Coins, Printer, Award, ShieldCheck, Landmark
 } from "lucide-react"
 import Notes from "@/routes/Notes"
 import NotificationCenter from "@/components/notifications/NotificationCenter"
@@ -1173,6 +1173,56 @@ function Dashboard({ employee, email, userId, session }) {
                         <p className="text-sm text-slate-500 dark:text-slate-400">Location</p>
                         <p className="font-medium text-slate-900 dark:text-white">{employee?.city || "Not provided"}</p>
                       </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Payment & Banking Information */}
+              <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700">
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center gap-2.5">
+                    <div className="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400">
+                      <Landmark className="size-5" />
+                    </div>
+                    <div>
+                      <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Payment & Banking Details</h2>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">Your registered salary disbursement details on file</p>
+                    </div>
+                  </div>
+                  <Badge variant="outline" className="border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300">
+                    {employee?.payment_method ? employee.payment_method.replace(/_/g, " ").toUpperCase() : "BANK TRANSFER"}
+                  </Badge>
+                </div>
+
+                <div className="grid gap-6 md:grid-cols-2 pt-2">
+                  <div className="space-y-3">
+                    <div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">Bank / Provider</p>
+                      <p className="font-semibold text-slate-900 dark:text-white mt-0.5">
+                        {employee?.bank_name || "Commercial Bank of Ethiopia (CBE)"}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">Account Number</p>
+                      <p className="font-mono font-bold text-slate-900 dark:text-white mt-0.5">
+                        {employee?.account_number || "Not on file"}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="space-y-3">
+                    <div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">Account Holder Name</p>
+                      <p className="font-medium text-slate-900 dark:text-white mt-0.5">
+                        {employee?.account_holder_name || `${employee?.first_name || ""} ${employee?.last_name || ""}`.trim() || "Not specified"}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">Branch Location</p>
+                      <p className="text-slate-700 dark:text-slate-300 mt-0.5">
+                        {employee?.bank_branch || "Main / Default Branch"}
+                      </p>
                     </div>
                   </div>
                 </div>
