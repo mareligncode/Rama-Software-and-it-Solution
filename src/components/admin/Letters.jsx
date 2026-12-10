@@ -18,7 +18,8 @@ import {
   Send, Download, Eye, Copy, CheckCircle2, Clock, 
   AlertCircle, FileSignature, User, Building2, Upload, Palette,
   Image as ImageIcon, QrCode, Settings, Printer, Sparkles,
-  Mail, Globe, Phone, MapPin, Check, ExternalLink
+  Mail, Globe, Phone, MapPin, Check, ExternalLink,
+  ChevronLeft, ChevronRight
 } from "lucide-react"
 
 // Default sample template matching the user's reference image
@@ -202,9 +203,13 @@ export default function Letters() {
   const printRef = useRef(null)
   const [activeTab, setActiveTab] = useState("templates")
   const [search, setSearch] = useState("")
+  const [lettersPage, setLettersPage] = useState(1)
+  const [lettersPageSize, setLettersPageSize] = useState(10)
   const [templateDialogOpen, setTemplateDialogOpen] = useState(false)
   const [generateDialogOpen, setGenerateDialogOpen] = useState(false)
   const [previewDialogOpen, setPreviewDialogOpen] = useState(false)
+  const [isEditingPreview, setIsEditingPreview] = useState(false)
+  const [editingLetterId, setEditingLetterId] = useState(null)
   const [editingTemplate, setEditingTemplate] = useState(null)
   const [selectedTemplate, setSelectedTemplate] = useState(null)
   const [previewContent, setPreviewContent] = useState({
@@ -562,6 +567,86 @@ export default function Letters() {
     },
   })
 
+  const updateGeneratedLetterMutation = useMutation({
+    mutationFn: async ({ id, content }) => {
+      const existingVars = content.variables_data || {}
+      const updatedVariablesData = {
+        ...existingVars,
+        recipient_name: content.recipient_name || "",
+        recipient_address: content.recipient_address || "",
+        recipient_city: content.recipient_city || "",
+        recipient_country: content.recipient_country || "",
+        recipient_email: content.recipient_email || "",
+        recipient_phone: content.recipient_phone || "",
+        company_name: content.company_name || "",
+        company_email: content.company_email || "",
+        company_website: content.company_website || "",
+        company_phone: content.company_phone || "",
+        company_address: content.company_address || "",
+        signer_name: content.signer_name || "",
+        signer_title: content.signer_title || "",
+        qr_code_content: content.qr_code_content || "",
+        reference_number: content.reference_number || "",
+      }
+
+      const updatePayload = {
+        subject: content.subject,
+        body: content.body,
+        recipient_name: content.recipient_name || "",
+        recipient_address: content.recipient_address || "",
+        recipient_city: content.recipient_city || "",
+        recipient_country: content.recipient_country || "",
+        recipient_email: content.recipient_email || "",
+        recipient_phone: content.recipient_phone || "",
+        letter_date: content.letter_date || null,
+        reference_number: content.reference_number || "",
+        variables_data: updatedVariablesData,
+      }
+
+      let updatedRecord = null
+      if (id && !String(id).startsWith("local-")) {
+        try {
+          const { data, error } = await supabase
+            .from("generated_letters")
+            .update(updatePayload)
+            .eq("id", id)
+            .select()
+            .single()
+          if (!error && data) {
+            updatedRecord = data
+          }
+        } catch (err) {
+          console.warn("Supabase update letter notice:", err)
+        }
+      }
+
+      try {
+        const local = localStorage.getItem("rama_generated_letters")
+        const list = local ? JSON.parse(local) : []
+        const idx = list.findIndex((l) => l.id === id)
+        if (idx >= 0) {
+          list[idx] = { ...list[idx], ...updatePayload, ...(updatedRecord || {}) }
+          localStorage.setItem("rama_generated_letters", JSON.stringify(list))
+        } else if (!updatedRecord) {
+          const fallbackRecord = { id, ...updatePayload, generated_at: new Date().toISOString() }
+          localStorage.setItem("rama_generated_letters", JSON.stringify([fallbackRecord, ...list]))
+        }
+      } catch {
+        // ignore
+      }
+
+      return updatedRecord || { id, ...updatePayload }
+    },
+    onSuccess: () => {
+      toast.success("Generated letter updated successfully!")
+      qc.invalidateQueries({ queryKey: ["generated-letters"] })
+      setIsEditingPreview(false)
+    },
+    onError: (error) => {
+      toast.error(error?.message || "Failed to update letter")
+    },
+  })
+
   function resetTemplateForm() {
     setTemplateForm({
       name: "",
@@ -783,9 +868,11 @@ export default function Letters() {
     }
   }
 
-  function handlePreviewLetter(letter) {
+  function handlePreviewLetter(letter, startInEditMode = false) {
     const vars = letter.variables_data || {}
     setPreviewContent({ 
+      id: letter.id,
+      variables_data: vars,
       subject: letter.subject, 
       body: letter.body,
       recipient_name: letter.recipient_name || vars.recipient_name,
@@ -807,6 +894,8 @@ export default function Letters() {
     })
     const matched = templates?.find(t => t.id === letter.template_id) || DEFAULT_PRESETS[0]
     setSelectedTemplate(matched)
+    setEditingLetterId(letter.id || null)
+    setIsEditingPreview(startInEditMode)
     setPreviewDialogOpen(true)
   }
 
@@ -850,6 +939,8 @@ export default function Letters() {
       reference_number: getNextLetterReference(generatedLetters),
     })
     setSelectedTemplate(template)
+    setEditingLetterId(null)
+    setIsEditingPreview(false)
     setPreviewDialogOpen(true)
   }
 
@@ -975,6 +1066,15 @@ export default function Letters() {
     letter.employee?.first_name?.toLowerCase().includes(search.toLowerCase()) ||
     letter.employee?.last_name?.toLowerCase().includes(search.toLowerCase())
   )
+
+  const totalLettersPages = Math.max(1, Math.ceil(filteredLetters.length / lettersPageSize))
+  const currentLettersPage = Math.min(lettersPage, totalLettersPages)
+  const paginatedLetters = filteredLetters.slice(
+    (currentLettersPage - 1) * lettersPageSize,
+    currentLettersPage * lettersPageSize
+  )
+  const lettersStartIndex = filteredLetters.length === 0 ? 0 : (currentLettersPage - 1) * lettersPageSize + 1
+  const lettersEndIndex = Math.min(currentLettersPage * lettersPageSize, filteredLetters.length)
 
   const typeColors = {
     hire: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
@@ -1559,7 +1659,10 @@ export default function Letters() {
             <Input
               placeholder="Search templates or letters..."
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value)
+                setLettersPage(1)
+              }}
               className="pl-9 bg-white dark:bg-slate-800 rounded-xl text-xs"
             />
           </div>
@@ -1694,7 +1797,7 @@ export default function Letters() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredLetters.map((letter) => (
+                  {paginatedLetters.map((letter) => (
                     <TableRow key={letter.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer" onClick={() => handlePreviewLetter(letter)}>
                       <TableCell className="font-semibold text-slate-900 dark:text-white max-w-xs truncate">
                         {letter.subject}
@@ -1718,7 +1821,10 @@ export default function Letters() {
                       </TableCell>
                       <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-end gap-2">
-                          <Button size="sm" variant="outline" className="h-8 gap-1.5" onClick={() => handlePreviewLetter(letter)}>
+                          <Button size="sm" variant="outline" className="h-8 gap-1.5" onClick={() => handlePreviewLetter(letter, true)}>
+                            <Edit className="size-3.5" /> Edit
+                          </Button>
+                          <Button size="sm" variant="outline" className="h-8 gap-1.5" onClick={() => handlePreviewLetter(letter, false)}>
                             <Eye className="size-3.5" /> View & Print
                           </Button>
                         </div>
@@ -1727,6 +1833,60 @@ export default function Letters() {
                   ))}
                 </TableBody>
               </Table>
+
+              {/* Pagination Footer */}
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 border-t border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-900/40 text-xs">
+                <div className="flex items-center gap-3 text-slate-600 dark:text-slate-400">
+                  <span>
+                    Showing <span className="font-semibold text-slate-900 dark:text-white">{lettersStartIndex}–{lettersEndIndex}</span> of{" "}
+                    <span className="font-semibold text-slate-900 dark:text-white">{filteredLetters.length}</span>
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span>Rows:</span>
+                    <Select
+                      value={String(lettersPageSize)}
+                      onValueChange={(val) => {
+                        setLettersPageSize(Number(val))
+                        setLettersPage(1)
+                      }}
+                    >
+                      <SelectTrigger className="h-7 w-[68px] text-xs bg-white dark:bg-slate-800">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="5">5</SelectItem>
+                        <SelectItem value="10">10</SelectItem>
+                        <SelectItem value="20">20</SelectItem>
+                        <SelectItem value="50">50</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 px-2 text-xs"
+                    onClick={() => setLettersPage(Math.max(1, currentLettersPage - 1))}
+                    disabled={currentLettersPage <= 1}
+                  >
+                    <ChevronLeft className="size-3.5 mr-0.5" /> Prev
+                  </Button>
+                  <span className="px-2 text-slate-600 dark:text-slate-300 font-medium">
+                    Page {currentLettersPage} of {totalLettersPages}
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 px-2 text-xs"
+                    onClick={() => setLettersPage(Math.min(totalLettersPages, currentLettersPage + 1))}
+                    disabled={currentLettersPage >= totalLettersPages}
+                  >
+                    Next <ChevronRight className="size-3.5 ml-0.5" />
+                  </Button>
+                </div>
+              </div>
             </div>
           )}
         </TabsContent>
@@ -1735,20 +1895,58 @@ export default function Letters() {
       {/* ------------------------------------------------------------------ */}
       {/* EXECUTIVE LETTER PREVIEW & PRINT DIALOG */}
       {/* ------------------------------------------------------------------ */}
-      <Dialog open={previewDialogOpen} onOpenChange={setPreviewDialogOpen}>
-        <DialogContent className="max-w-4xl max-h-[95vh] overflow-y-auto bg-slate-900/90 text-white border-slate-700 p-6 rounded-3xl backdrop-blur-xl">
-          <DialogHeader className="flex flex-row items-center justify-between pb-4 border-b border-slate-700">
+      <Dialog
+        open={previewDialogOpen}
+        onOpenChange={(open) => {
+          setPreviewDialogOpen(open)
+          if (!open) {
+            setIsEditingPreview(false)
+            setEditingLetterId(null)
+          }
+        }}
+      >
+        <DialogContent className={`${isEditingPreview ? "max-w-6xl" : "max-w-4xl"} max-h-[95vh] overflow-y-auto bg-slate-900/90 text-white border-slate-700 p-6 rounded-3xl backdrop-blur-xl`}>
+          <DialogHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-700">
             <div>
               <DialogTitle className="text-xl font-bold flex items-center gap-2 text-white">
                 <Sparkles className="size-5 text-blue-400" />
-                Executive Letterhead Preview
+                {isEditingPreview ? "Edit Generated Letter" : "Executive Letterhead Preview"}
               </DialogTitle>
               <p className="text-xs text-slate-400">
                 Dynamic contacts & QR code linking to <span className="text-blue-400 font-mono">https://ramaitsolution.com/</span>
               </p>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {editingLetterId && !isEditingPreview && (
+                <Button size="sm" variant="outline" onClick={() => setIsEditingPreview(true)} className="bg-slate-800 text-white border-slate-600 hover:bg-slate-700 h-8 text-xs">
+                  <Edit className="mr-1.5 size-3.5" /> Edit
+                </Button>
+              )}
+              {editingLetterId && isEditingPreview && (
+                <>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setIsEditingPreview(false)}
+                    className="bg-slate-800 text-white border-slate-600 hover:bg-slate-700 h-8 text-xs"
+                  >
+                    Cancel Edit
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => updateGeneratedLetterMutation.mutate({ id: editingLetterId, content: previewContent })}
+                    disabled={updateGeneratedLetterMutation.isPending}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white h-8 text-xs shadow-md"
+                  >
+                    {updateGeneratedLetterMutation.isPending ? (
+                      <><Loader2 className="mr-1.5 size-3.5 animate-spin" /> Saving...</>
+                    ) : (
+                      <><Check className="mr-1.5 size-3.5" /> Save Changes</>
+                    )}
+                  </Button>
+                </>
+              )}
               <Button size="sm" variant="outline" onClick={handleCopyToClipboard} className="bg-slate-800 text-white border-slate-600 hover:bg-slate-700 h-8 text-xs">
                 <Copy className="mr-1.5 size-3.5" /> Copy Text
               </Button>
@@ -1761,15 +1959,191 @@ export default function Letters() {
             </div>
           </DialogHeader>
 
-          {/* Letter Canvas Container */}
-          <div className="py-6 flex justify-center bg-slate-950/60 rounded-2xl p-4 overflow-x-auto">
-            {/* The Print Sheet Target */}
-            <div id="executive-letterhead-print" className="w-full max-w-[760px]">
-              <ExecutiveLetterhead
-                template={selectedTemplate}
-                content={previewContent}
-                companySettings={companySettings}
-              />
+          {/* Letter Canvas Container (with optional live editor) */}
+          <div className={isEditingPreview ? "grid grid-cols-1 lg:grid-cols-12 gap-6 py-4" : "py-6 flex justify-center bg-slate-950/60 rounded-2xl p-4 overflow-x-auto"}>
+            {isEditingPreview && (
+              <div className="lg:col-span-5 space-y-4 bg-slate-950/70 border border-slate-800 rounded-2xl p-4 max-h-[75vh] overflow-y-auto">
+                <div className="space-y-3">
+                  <div>
+                    <Label className="text-xs text-slate-300">Letter Subject / Title</Label>
+                    <Input
+                      value={previewContent.subject || ""}
+                      onChange={(e) => setPreviewContent((prev) => ({ ...prev, subject: e.target.value }))}
+                      className="mt-1 bg-slate-900 border-slate-700 text-white text-xs font-semibold"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <Label className="text-xs text-slate-300">Letter Date</Label>
+                      <Input
+                        type="date"
+                        value={previewContent.letter_date ? String(previewContent.letter_date).split("T")[0] : ""}
+                        onChange={(e) => setPreviewContent((prev) => ({ ...prev, letter_date: e.target.value }))}
+                        className="mt-1 bg-slate-900 border-slate-700 text-white text-xs"
+                      />
+                    </div>
+                    <div>
+                      <Label className="text-xs text-slate-300">Reference Number</Label>
+                      <Input
+                        value={previewContent.reference_number || ""}
+                        onChange={(e) => setPreviewContent((prev) => ({ ...prev, reference_number: e.target.value }))}
+                        className="mt-1 bg-slate-900 border-slate-700 text-white text-xs font-mono"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="pt-2 border-t border-slate-800 space-y-3">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-blue-400">Recipient Details</p>
+                    <div>
+                      <Label className="text-xs text-slate-300">Recipient Name</Label>
+                      <Input
+                        value={previewContent.recipient_name || ""}
+                        onChange={(e) => setPreviewContent((prev) => ({ ...prev, recipient_name: e.target.value }))}
+                        className="mt-1 bg-slate-900 border-slate-700 text-white text-xs"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <Label className="text-xs text-slate-300">Email</Label>
+                        <Input
+                          value={previewContent.recipient_email || ""}
+                          onChange={(e) => setPreviewContent((prev) => ({ ...prev, recipient_email: e.target.value }))}
+                          className="mt-1 bg-slate-900 border-slate-700 text-white text-xs"
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-xs text-slate-300">Phone</Label>
+                        <Input
+                          value={previewContent.recipient_phone || ""}
+                          onChange={(e) => setPreviewContent((prev) => ({ ...prev, recipient_phone: e.target.value }))}
+                          className="mt-1 bg-slate-900 border-slate-700 text-white text-xs"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <Label className="text-xs text-slate-300">Address</Label>
+                      <Input
+                        value={previewContent.recipient_address || ""}
+                        onChange={(e) => setPreviewContent((prev) => ({ ...prev, recipient_address: e.target.value }))}
+                        className="mt-1 bg-slate-900 border-slate-700 text-white text-xs"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <Label className="text-xs text-slate-300">City</Label>
+                        <Input
+                          value={previewContent.recipient_city || ""}
+                          onChange={(e) => setPreviewContent((prev) => ({ ...prev, recipient_city: e.target.value }))}
+                          className="mt-1 bg-slate-900 border-slate-700 text-white text-xs"
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-xs text-slate-300">Country</Label>
+                        <Input
+                          value={previewContent.recipient_country || ""}
+                          onChange={(e) => setPreviewContent((prev) => ({ ...prev, recipient_country: e.target.value }))}
+                          className="mt-1 bg-slate-900 border-slate-700 text-white text-xs"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="pt-2 border-t border-slate-800">
+                    <Label className="text-xs text-slate-300">Letter Body</Label>
+                    <Textarea
+                      value={previewContent.body || ""}
+                      onChange={(e) => setPreviewContent((prev) => ({ ...prev, body: e.target.value }))}
+                      className="mt-1 min-h-[220px] bg-slate-900 border-slate-700 text-white text-xs leading-relaxed"
+                    />
+                  </div>
+
+                  <div className="pt-2 border-t border-slate-800 space-y-3">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-blue-400">Company & Signer</p>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <Label className="text-xs text-slate-300">Company Name</Label>
+                        <Input
+                          value={previewContent.company_name || ""}
+                          onChange={(e) => setPreviewContent((prev) => ({ ...prev, company_name: e.target.value }))}
+                          className="mt-1 bg-slate-900 border-slate-700 text-white text-xs"
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-xs text-slate-300">Company Address</Label>
+                        <Input
+                          value={previewContent.company_address || ""}
+                          onChange={(e) => setPreviewContent((prev) => ({ ...prev, company_address: e.target.value }))}
+                          className="mt-1 bg-slate-900 border-slate-700 text-white text-xs"
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      <div>
+                        <Label className="text-xs text-slate-300">Email</Label>
+                        <Input
+                          value={previewContent.company_email || ""}
+                          onChange={(e) => setPreviewContent((prev) => ({ ...prev, company_email: e.target.value }))}
+                          className="mt-1 bg-slate-900 border-slate-700 text-white text-xs"
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-xs text-slate-300">Website</Label>
+                        <Input
+                          value={previewContent.company_website || ""}
+                          onChange={(e) => setPreviewContent((prev) => ({ ...prev, company_website: e.target.value }))}
+                          className="mt-1 bg-slate-900 border-slate-700 text-white text-xs"
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-xs text-slate-300">Phone</Label>
+                        <Input
+                          value={previewContent.company_phone || ""}
+                          onChange={(e) => setPreviewContent((prev) => ({ ...prev, company_phone: e.target.value }))}
+                          className="mt-1 bg-slate-900 border-slate-700 text-white text-xs"
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <Label className="text-xs text-slate-300">Signer Name</Label>
+                        <Input
+                          value={previewContent.signer_name || ""}
+                          onChange={(e) => setPreviewContent((prev) => ({ ...prev, signer_name: e.target.value }))}
+                          className="mt-1 bg-slate-900 border-slate-700 text-white text-xs"
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-xs text-slate-300">Signer Title</Label>
+                        <Input
+                          value={previewContent.signer_title || ""}
+                          onChange={(e) => setPreviewContent((prev) => ({ ...prev, signer_title: e.target.value }))}
+                          className="mt-1 bg-slate-900 border-slate-700 text-white text-xs"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <Label className="text-xs text-slate-300">QR Code Link</Label>
+                      <Input
+                        value={previewContent.qr_code_content || ""}
+                        onChange={(e) => setPreviewContent((prev) => ({ ...prev, qr_code_content: e.target.value }))}
+                        className="mt-1 bg-slate-900 border-slate-700 text-white text-xs font-mono"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className={isEditingPreview ? "lg:col-span-7 flex justify-center bg-slate-950/60 rounded-2xl p-4 overflow-x-auto max-h-[75vh] overflow-y-auto" : "w-full flex justify-center"}>
+              {/* The Print Sheet Target */}
+              <div id="executive-letterhead-print" className="w-full max-w-[760px]">
+                <ExecutiveLetterhead
+                  template={selectedTemplate}
+                  content={previewContent}
+                  companySettings={companySettings}
+                />
+              </div>
             </div>
           </div>
         </DialogContent>

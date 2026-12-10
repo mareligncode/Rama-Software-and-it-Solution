@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RAMA Software | Developer Pause / Resume Toggle</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background: linear-gradient(135deg, #071b3b 0%, #0f172a 60%, #1e293b 100%);
+        color: #f8fafc;
+      }
+      .card {
+        width: 100%;
+        max-width: 440px;
+        background: rgba(15, 23, 42, 0.85);
+        border: 1px solid rgba(148, 163, 184, 0.22);
+        border-radius: 24px;
+        padding: 32px;
+        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        backdrop-filter: blur(16px);
+      }
+      .header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 18px;
+      }
+      .title {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+      }
+      .badge {
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        padding: 4px 10px;
+        border-radius: 999px;
+      }
+      .badge.running {
+        color: #86efac;
+        background: rgba(34, 197, 94, 0.15);
+        border: 1px solid rgba(34, 197, 94, 0.35);
+      }
+      .badge.paused {
+        color: #fca5a5;
+        background: rgba(239, 68, 68, 0.15);
+        border: 1px solid rgba(239, 68, 68, 0.35);
+      }
+      .desc {
+        margin: 0 0 24px;
+        font-size: 13px;
+        line-height: 1.6;
+        color: #94a3b8;
+      }
+      .toggle-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 16px 18px;
+        border-radius: 16px;
+        background: rgba(30, 41, 59, 0.65);
+        border: 1px solid rgba(148, 163, 184, 0.18);
+        margin-bottom: 20px;
+      }
+      .toggle-label {
+        font-size: 14px;
+        font-weight: 700;
+        color: #f1f5f9;
+      }
+      .toggle-sub {
+        font-size: 12px;
+        color: #94a3b8;
+        margin-top: 2px;
+      }
+      .switch {
+        position: relative;
+        width: 56px;
+        height: 30px;
+        flex-shrink: 0;
+      }
+      .switch input {
+        opacity: 0;
+        width: 0;
+        height: 0;
+      }
+      .slider {
+        position: absolute;
+        inset: 0;
+        cursor: pointer;
+        background-color: #22c55e;
+        border-radius: 999px;
+        transition: background-color 0.2s ease;
+      }
+      .slider::before {
+        content: "";
+        position: absolute;
+        height: 24px;
+        width: 24px;
+        left: 3px;
+        top: 3px;
+        background-color: #ffffff;
+        border-radius: 50%;
+        transition: transform 0.2s ease;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+      }
+      .switch input:checked + .slider {
+        background-color: #ef4444;
+      }
+      .switch input:checked + .slider::before {
+        transform: translateX(26px);
+      }
+      .actions {
+        display: flex;
+        gap: 10px;
+      }
+      .btn {
+        flex: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 10px 14px;
+        border-radius: 12px;
+        font-size: 13px;
+        font-weight: 600;
+        text-decoration: none;
+        cursor: pointer;
+        border: 1px solid rgba(148, 163, 184, 0.25);
+        background: #2563eb;
+        color: #ffffff;
+      }
+      .btn:hover {
+        background: #1d4ed8;
+      }
+      .note {
+        margin-top: 18px;
+        font-size: 11px;
+        line-height: 1.5;
+        color: #64748b;
+      }
+      code {
+        color: #93c5fd;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <div class="header">
+        <h1 class="title">Project Switch</h1>
+        <span id="status-badge" class="badge running">Running</span>
+      </div>
+
+      <p class="desc">
+        Use this single toggle to pause or resume the RAMA Software project in your browser. Open tabs update automatically.
+      </p>
+
+      <div class="toggle-row">
+        <div>
+          <div class="toggle-label" id="toggle-title">Pause Project</div>
+          <div class="toggle-sub" id="toggle-sub">OFF — Application is live and running</div>
+        </div>
+        <label class="switch" aria-label="Pause or resume project">
+          <input type="checkbox" id="pause-toggle" />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="actions">
+        <a href="./" target="_blank" rel="noopener noreferrer" class="btn">Open Project</a>
+      </div>
+
+      <p class="note">
+        For a global production pause across all visitors, set <code>window.__PROJECT_PAUSED__ = true;</code> in <code>index.html</code>.
+      </p>
+    </div>
+
+    <script>
+      (function() {
+        var STORAGE_KEY = 'rama_project_paused';
+        var toggle = document.getElementById('pause-toggle');
+        var badge = document.getElementById('status-badge');
+        var title = document.getElementById('toggle-title');
+        var sub = document.getElementById('toggle-sub');
+
+        function render(isPaused) {
+          toggle.checked = isPaused;
+          if (isPaused) {
+            badge.textContent = 'Paused';
+            badge.className = 'badge paused';
+            title.textContent = 'Project Paused';
+            sub.textContent = 'ON — Maintenance screen is active';
+          } else {
+            badge.textContent = 'Running';
+            badge.className = 'badge running';
+            title.textContent = 'Pause Project';
+            sub.textContent = 'OFF — Application is live and running';
+          }
+        }
+
+        function getPaused() {
+          try {
+            return localStorage.getItem(STORAGE_KEY) === 'true';
+          } catch (e) {
+            return false;
+          }
+        }
+
+        toggle.addEventListener('change', function() {
+          var next = Boolean(toggle.checked);
+          try {
+            localStorage.setItem(STORAGE_KEY, next ? 'true' : 'false');
+          } catch (e) {}
+          render(next);
+        });
+
+        window.addEventListener('storage', function(e) {
+          if (e.key === STORAGE_KEY) {
+            render(getPaused());
+          }
+        });
+
+        render(getPaused());
+      })();
+    </script>
+  </body>
+</html>
