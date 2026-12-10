@@ -5,8 +5,30 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme {
-  --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Space Grotesk", "Noto Sans Ethiopic", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Manrope", "Noto Sans Ethiopic", ui-sans-serif, system-ui, sans-serif;
+  --font-ethiopic: "Noto Sans Ethiopic", "Manrope", ui-sans-serif, system-ui, sans-serif;
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+html[lang="am"] body {
+  font-family: var(--font-ethiopic);
+  line-height: 1.65;
+  letter-spacing: 0 !important;
+}
+
+html[lang="am"] h1,
+html[lang="am"] h2,
+html[lang="am"] h3,
+html[lang="am"] .font-display {
+  font-family: var(--font-ethiopic);
+  letter-spacing: 0 !important;
+  line-height: 1.35;
 }
 
 /*

@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react"
 import { motion, AnimatePresence, useScroll, useSpring } from "framer-motion"
-import { Menu, X, Moon, Sun, ArrowUpRight } from "lucide-react"
+import { Menu, X, Moon, Sun, ArrowUpRight, Languages } from "lucide-react"
 import logo from "@/assets/logo.png"
 import { cn } from "@/lib/utils"
+import { useSiteLang, SITE_COPY } from "@/lib/siteI18n"
 
 export const NAV_LINKS = [
   { label: "Home", href: "#home" },
@@ -30,6 +31,10 @@ export const PAGE_LINKS = [
 ]
 
 export function Nav() {
+  const { lang, toggleLang } = useSiteLang()
+  const copy = SITE_COPY[lang].nav
+  const navLinks = copy.links
+  const pageLinks = copy.pages
   const [scrolled, setScrolled] = useState(false)
   const [open, setOpen] = useState(false)
   const [dark, setDark] = useState(() => {
@@ -99,7 +104,7 @@ export function Nav() {
                   overlay ? "text-white" : "text-foreground",
                 )}
               >
-                RAMA SOFTWARE
+                {copy.brand}
               </span>
               <span
                 className={cn(
@@ -107,7 +112,7 @@ export function Nav() {
                   overlay ? "text-amber-400" : "text-amber-600 dark:text-amber-400",
                 )}
               >
-                Your Technology Partner
+                {copy.tagline}
               </span>
             </span>
           </a>
@@ -118,8 +123,8 @@ export function Nav() {
               overlay ? "border border-white/15 bg-white/5 backdrop-blur-md" : "border border-border/70 bg-muted/50",
             )}
           >
-            {NAV_LINKS.map((l) => (
-              <li key={l.label} className="relative">
+            {navLinks.map((l) => (
+              <li key={l.href} className="relative">
                 <a
                   href={l.href}
                   className={cn(
@@ -147,8 +152,8 @@ export function Nav() {
                 ) : null}
               </li>
             ))}
-            {PAGE_LINKS.map((l) => (
-              <li key={l.label}>
+            {pageLinks.map((l) => (
+              <li key={l.to}>
                 <a
                   href={l.to}
                   className={cn(
@@ -163,6 +168,21 @@ export function Nav() {
           </ul>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              aria-label="Switch language"
+              onClick={toggleLang}
+              title={lang === "am" ? "Switch to English" : "ወደ አማርኛ ቀይር"}
+              className={cn(
+                "inline-flex h-10 items-center gap-1.5 rounded-full border px-3 text-xs font-bold transition-colors cursor-pointer",
+                overlay
+                  ? "border-white/20 text-white/85 hover:bg-white/10 hover:text-white"
+                  : "border-border text-foreground hover:bg-muted",
+              )}
+            >
+              <Languages className="size-3.5" />
+              <span>{lang === "am" ? "EN" : "አማ"}</span>
+            </button>
             <button
               type="button"
               aria-label="Toggle color theme"
@@ -184,7 +204,7 @@ export function Nav() {
                 overlay ? "bg-white text-[oklch(0.24_0.07_263)] hover:shadow-glow" : "brand-gradient text-white hover:shadow-glow",
               )}
             >
-              Book Consultation
+              {copy.cta}
               <ArrowUpRight className="size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
             </a>
             <button
@@ -215,8 +235,8 @@ export function Nav() {
             className="container-x 2xl:hidden"
           >
             <ul className="mt-3 grid grid-cols-2 gap-1 rounded-3xl border border-border bg-background/95 p-4 shadow-float backdrop-blur-xl sm:grid-cols-3">
-              {NAV_LINKS.map((l) => (
-                <li key={l.label}>
+              {navLinks.map((l) => (
+                <li key={l.href}>
                   <a
                     href={l.href}
                     onClick={() => setOpen(false)}
@@ -226,8 +246,8 @@ export function Nav() {
                   </a>
                 </li>
               ))}
-              {PAGE_LINKS.map((l) => (
-                <li key={l.label}>
+              {pageLinks.map((l) => (
+                <li key={l.to}>
                   <a
                     href={l.to}
                     onClick={() => setOpen(false)}

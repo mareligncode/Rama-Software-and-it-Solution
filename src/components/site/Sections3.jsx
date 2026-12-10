@@ -5,6 +5,7 @@ import {
 import logo from "@/assets/logo.png"
 import { Reveal, SectionHeading, GlowOrb } from "./primitives"
 import { ContactForm } from "./ContactForm"
+import { useSiteLang, SITE_COPY } from "@/lib/siteI18n"
 
 const TEAM = [
   { name: "Chief Executive Officer", role: "Strategy & Client Partnership", initials: "CE" },
@@ -15,16 +16,18 @@ const TEAM = [
 ]
 
 export function Team() {
+  const { lang } = useSiteLang()
+  const copy = SITE_COPY[lang].team
   return (
     <section id="team" className="section-pad">
       <div className="container-x">
         <SectionHeading
-          eyebrow="Our People"
-          title={<>Senior specialists, <span className="gradient-text">one accountable team</span></>}
-          description="Architects, engineers and designers who have delivered mission-critical systems in demanding environments. We are always hiring exceptional talent."
+          eyebrow={copy.eyebrow}
+          title={<>{copy.titleStart}<span className="gradient-text">{copy.titleAccent}</span></>}
+          description={copy.description}
         />
         <div className="mt-16 grid gap-5 sm:grid-cols-2 lg:grid-cols-5">
-          {TEAM.map((m, i) => (
+          {copy.items.map((m, i) => (
             <Reveal key={m.name} delay={i * 0.07}>
               <div className="card-lux group h-full overflow-hidden rounded-3xl border border-border bg-card text-center transition-all hover:-translate-y-2 hover:shadow-float">
                 <div className="relative grid h-36 place-items-center brand-gradient">
@@ -56,15 +59,17 @@ const POSTS = [
 ]
 
 export function Insights() {
+  const { lang } = useSiteLang()
+  const copy = SITE_COPY[lang].insights
   return (
     <section id="insights" className="section-pad bg-card">
       <div className="container-x">
         <SectionHeading
-          eyebrow="Insights"
-          title={<>Perspectives from our <span className="gradient-text">practice leads</span></>}
+          eyebrow={copy.eyebrow}
+          title={<>{copy.titleStart}<span className="gradient-text">{copy.titleAccent}</span></>}
         />
         <div className="mt-16 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {POSTS.map((p, i) => (
+          {copy.items.map((p, i) => (
             <Reveal key={p.title} delay={(i % 3) * 0.08}>
               <article className="card-lux group flex h-full flex-col rounded-3xl border border-border bg-background p-7 transition-all hover:-translate-y-1.5 hover:border-secondary/30 hover:shadow-float">
                 <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-secondary">{p.tag}</span>
@@ -92,18 +97,20 @@ const FAQS = [
 ]
 
 export function Faq() {
+  const { lang } = useSiteLang()
+  const copy = SITE_COPY[lang].faq
   return (
     <section className="section-pad">
       <div className="container-x grid gap-14 lg:grid-cols-[0.85fr_1.15fr]">
         <SectionHeading
           align="left"
-          eyebrow="FAQ"
-          title={<>Answers before you <span className="gradient-text">ask</span></>}
-          description="The questions procurement, IT and finance teams raise most often."
+          eyebrow={copy.eyebrow}
+          title={<>{copy.titleStart}<span className="gradient-text">{copy.titleAccent}</span></>}
+          description={copy.description}
         />
         <Reveal>
           <Accordion type="single" collapsible className="w-full">
-            {FAQS.map((f) => (
+            {copy.items.map((f) => (
               <AccordionItem key={f.q} value={f.q} className="border-border">
                 <AccordionTrigger className="text-left font-display text-base font-bold hover:no-underline">
                   {f.q}
@@ -119,6 +126,8 @@ export function Faq() {
 }
 
 export function CallToAction() {
+  const { lang } = useSiteLang()
+  const copy = SITE_COPY[lang].cta
   return (
     <section id="contact" className="section-pad">
       <div className="container-x">
@@ -128,10 +137,10 @@ export function CallToAction() {
             <GlowOrb className="-left-20 -top-20 size-96 bg-[oklch(0.77_0.153_226)]/25" />
             <div className="relative">
               <h2 className="mx-auto max-w-3xl text-balance text-3xl font-bold leading-tight text-white sm:text-5xl">
-                Ready to Transform Your Business?
+                {copy.title}
               </h2>
               <p className="mx-auto mt-5 max-w-xl text-pretty text-base leading-relaxed text-white/70">
-                Speak with our solution architects about your ERP, infrastructure or security roadmap. No obligation, just a clear, expert assessment.
+                {copy.description}
               </p>
               <ContactForm />
             </div>
@@ -151,6 +160,8 @@ const FOOTER_COLS = [
 ]
 
 export function Footer() {
+  const { lang } = useSiteLang()
+  const copy = SITE_COPY[lang].footer
   return (
     <footer className="relative isolate overflow-hidden bg-[oklch(0.19_0.045_263)] pt-20 pb-10 text-white/70">
       <div aria-hidden className="absolute inset-0 grid-lines opacity-[0.05]" />
@@ -160,12 +171,12 @@ export function Footer() {
             <div className="flex items-center gap-3">
               <img src={logo} alt="RAMA Software Your Technology Partner logo" loading="lazy" width={140} height={72} className="h-11 w-auto" />
               <span className="leading-tight">
-                <span className="block font-display text-sm font-bold text-white">RAMA SOFTWARE</span>
-                <span className="block text-[10px] font-semibold uppercase tracking-[0.2em] text-amber-400">Your Technology Partner</span>
+                <span className="block font-display text-sm font-bold text-white">{copy.brand}</span>
+                <span className="block text-[10px] font-semibold uppercase tracking-[0.2em] text-amber-400">{copy.tagline}</span>
               </span>
             </div>
             <p className="mt-6 max-w-sm text-sm leading-relaxed text-white/55">
-              RAMA Software Your Technology Partner — Enterprise software, network infrastructure and cybersecurity for organisations that cannot afford downtime.
+              {copy.summary}
             </p>
             <div className="mt-7 flex gap-3">
               {[Linkedin, Twitter, Facebook, Youtube].map((Icon, i) => (
@@ -177,7 +188,7 @@ export function Footer() {
           </div>
 
           <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 lg:grid-cols-5">
-            {FOOTER_COLS.map((col) => (
+            {copy.cols.map((col) => (
               <div key={col.title}>
                 <h3 className="font-display text-xs font-bold uppercase tracking-[0.16em] text-white">{col.title}</h3>
                 <ul className="mt-5 space-y-3">
@@ -197,12 +208,12 @@ export function Footer() {
 
         <div className="mt-16 grid gap-6 border-t border-white/10 pt-8 sm:grid-cols-2 lg:grid-cols-4">
           {[
-            { icon: MapPin, label: "Head Office", value: "Bole Road, Addis Ababa, Ethiopia" },
-            { icon: Mail, label: "Email", value: "girmawibelay@gmail.com" },
-            { icon: Phone, label: "Phone", value: "0914554432" },
-                        { icon: Phone, label: "Phone", value: "905329932" },
-            { icon: Phone, label: "Phone", value: "941063306" },
-            { icon: Globe, label: "Website", value: "www.ramaitsolution.com" },
+            { icon: MapPin, label: copy.headOffice, value: copy.headOfficeVal },
+            { icon: Mail, label: copy.email, value: "girmawibelay@gmail.com" },
+            { icon: Phone, label: copy.phone, value: "0914554432" },
+            { icon: Phone, label: copy.phone, value: "905329932" },
+            { icon: Phone, label: copy.phone, value: "941063306" },
+            { icon: Globe, label: copy.website, value: "www.ramaitsolution.com" },
           ].map((c) => (
             <div key={`${c.label}-${c.value}`} className="flex items-start gap-3">
               <c.icon className="mt-0.5 size-4 shrink-0 text-accent" />
@@ -215,10 +226,10 @@ export function Footer() {
         </div>
 
         <div className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-8 text-xs text-white/45 sm:flex-row">
-          <p>© {new Date().getFullYear()} RAMA Software — Your Technology Partner. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} {copy.copyright}</p>
           <div className="flex gap-6">
-            <a href="#/privacy-policy" className="transition-colors hover:text-white">Privacy Policy</a>
-            <a href="#/terms-of-service" className="transition-colors hover:text-white">Terms of Service</a>
+            <a href="#/privacy-policy" className="transition-colors hover:text-white">{copy.privacy}</a>
+            <a href="#/terms-of-service" className="transition-colors hover:text-white">{copy.terms}</a>
           </div>
         </div>
       </div>

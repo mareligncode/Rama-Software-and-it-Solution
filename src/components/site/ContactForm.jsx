@@ -5,8 +5,11 @@ import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import { toast } from "sonner"
 import { supabase } from "@/integrations/supabase/client"
+import { useSiteLang, SITE_COPY } from "@/lib/siteI18n"
 
 export function ContactForm() {
+  const { lang } = useSiteLang()
+  const copy = SITE_COPY[lang].contact
   const [formData, setFormData] = useState({
     full_name: "",
     email: "",
@@ -80,10 +83,10 @@ export function ContactForm() {
       // Send telegram notification (runs in parallel or after insert)
       await sendTelegramNotification(payload)
 
-      toast.success("Message sent successfully!")
+      toast.success(copy.success)
       setFormData({ full_name: "", email: "", phone: "", message: "" })
     } catch (error) {
-      toast.error("Failed to send message. Please try again.")
+      toast.error(copy.error)
       console.error(error)
     } finally {
       setIsSubmitting(false)
@@ -94,18 +97,18 @@ export function ContactForm() {
     <form onSubmit={handleSubmit} className="mt-10 max-w-2xl mx-auto space-y-4 pointer-events-auto">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <Label htmlFor="name" className="text-white">Full Name</Label>
+          <Label htmlFor="name" className="text-white">{copy.fullName}</Label>
           <Input
             id="name"
             value={formData.full_name}
             onChange={(e) => setFormData({ ...formData, full_name: e.target.value })}
             required
             className="mt-2 bg-white/10 border-white/20 text-white placeholder:text-white/50"
-            placeholder="John Doe"
+            placeholder={copy.fullNamePlaceholder}
           />
         </div>
         <div>
-          <Label htmlFor="email" className="text-white">Email</Label>
+          <Label htmlFor="email" className="text-white">{copy.email}</Label>
           <Input
             id="email"
             type="email"
@@ -113,23 +116,23 @@ export function ContactForm() {
             onChange={(e) => setFormData({ ...formData, email: e.target.value })}
             required
             className="mt-2 bg-white/10 border-white/20 text-white placeholder:text-white/50"
-            placeholder="john@company.com"
+            placeholder={copy.emailPlaceholder}
           />
         </div>
       </div>
       <div>
-        <Label htmlFor="phone" className="text-white">Phone (Optional)</Label>
+        <Label htmlFor="phone" className="text-white">{copy.phone}</Label>
         <Input
           id="phone"
           type="tel"
           value={formData.phone}
           onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
           className="mt-2 bg-white/10 border-white/20 text-white placeholder:text-white/50"
-          placeholder="+251 000 000 000"
+          placeholder={copy.phonePlaceholder}
         />
       </div>
       <div>
-        <Label htmlFor="message" className="text-white">Message</Label>
+        <Label htmlFor="message" className="text-white">{copy.message}</Label>
         <Textarea
           id="message"
           value={formData.message}
@@ -137,7 +140,7 @@ export function ContactForm() {
           required
           rows={5}
           className="mt-2 bg-white/10 border-white/20 text-white placeholder:text-white/50"
-          placeholder="Tell us about your project..."
+          placeholder={copy.messagePlaceholder}
         />
       </div>
       <Button
@@ -145,7 +148,7 @@ export function ContactForm() {
         disabled={isSubmitting}
         className="w-full bg-white text-[oklch(0.26_0.072_263)] hover:bg-white/90 rounded-full"
       >
-        {isSubmitting ? "Sending..." : "Send Message"}
+        {isSubmitting ? copy.submitting : copy.submit}
       </Button>
     </form>
   )

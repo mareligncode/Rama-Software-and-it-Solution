@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from "react"
 import React from "react"
 import heroDashboard from "@/assets/hero-dashboard.jpg"
 import logo from "@/assets/logo.png"
+import heroVideo from "@/assets/video.mp4"
 import { Counter, GlowOrb } from "./primitives"
+import { useSiteLang, SITE_COPY } from "@/lib/siteI18n"
 
 const STATS = [
   { value: 10, suffix: "+", label: "Years Vision" },
@@ -316,6 +318,8 @@ class MultiLayerBackground extends React.Component {
 }
 
 export function Hero() {
+  const { lang } = useSiteLang()
+  const copy = SITE_COPY[lang].hero
   const mx = useMotionValue(0)
   const my = useMotionValue(0)
   const sx = useSpring(mx, { stiffness: 60, damping: 20 })
@@ -324,9 +328,19 @@ export function Hero() {
   const rotateX = useTransform(sy, [-0.5, 0.5], [-2, 2])
 
   const [isReducedMotion, setIsReducedMotion] = useState(false)
+  const [showVideo, setShowVideo] = useState(false)
+  const videoRef = useRef(null)
 
   useEffect(() => {
-    setIsReducedMotion(window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    setIsReducedMotion(reduced)
+    const timer = setTimeout(() => {
+      setShowVideo(true)
+      if (videoRef.current) {
+        videoRef.current.play().catch(() => {})
+      }
+    }, reduced ? 1000 : 11500)
+    return () => clearTimeout(timer)
   }, [])
 
   return (
@@ -343,6 +357,25 @@ export function Hero() {
       <div className="absolute inset-0 overflow-hidden">
         <MultiLayerBackground />
       </div>
+
+      {/* Additional Video Transition Layer (fades in after RAMA zoom animation cycle ends) */}
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: showVideo ? 0.55 : 0 }}
+        transition={{ duration: 1.8, ease: "easeInOut" }}
+        className="absolute inset-0 overflow-hidden pointer-events-none"
+      >
+        <video
+          ref={videoRef}
+          src={heroVideo}
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="auto"
+          className="h-full w-full object-cover"
+        />
+      </motion.div>
       
       {/* Background Layer 1: Slow-moving gradients */}
       <motion.div
@@ -485,7 +518,7 @@ export function Hero() {
               }}
               className="block bg-gradient-to-r from-[oklch(0.51_0.211_263)] via-[oklch(0.77_0.153_226)] to-[oklch(0.51_0.211_263)] bg-clip-text text-transparent animate-shine drop-shadow-lg"
             >
-              RAMA SOFTWARE
+              {copy.brand}
             </motion.span>
             <motion.span
               animate={isReducedMotion ? {} : {
@@ -498,7 +531,7 @@ export function Hero() {
               }}
               className="block mt-3 text-2xl sm:text-3xl md:text-4xl lg:text-5xl text-white/90 font-light tracking-wide uppercase"
             >
-              Your Technology Partner
+              {copy.tagline}
             </motion.span>
           </motion.h1>
 
@@ -536,7 +569,7 @@ export function Hero() {
             className="mb-6 inline-flex items-center gap-2 rounded-full surface-glass-dark px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-white/80"
           >
             <Sparkles className="size-3.5 text-accent" />
-            Enterprise software · Networks · Security
+            {copy.pill}
           </motion.div>
 
           <motion.p
@@ -550,7 +583,7 @@ export function Hero() {
             }}
             className="mb-8 text-lg leading-relaxed text-white/80 sm:text-xl font-light"
           >
-            <span className="text-[oklch(0.77_0.153_226)] font-semibold">RAMA Software Your Technology Partner</span> — Delivering Innovative Digital Solutions for a Smarter Future
+            <span className="text-[oklch(0.77_0.153_226)] font-semibold">{copy.leadHighlight}</span>{copy.leadRest}
           </motion.p>
 
           <motion.div
@@ -573,7 +606,7 @@ export function Hero() {
             >
               <span className="absolute inset-0 bg-gradient-to-r from-[oklch(0.77_0.153_226)] to-[oklch(0.51_0.211_263)] opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
               <span className="relative flex items-center gap-2">
-                Explore Our Solutions
+                {copy.primaryCta}
                 <ChevronRight className="size-4 transition-transform group-hover:translate-x-1" />
               </span>
             </motion.a>
@@ -585,7 +618,7 @@ export function Hero() {
               className="group relative inline-flex items-center gap-2 rounded-full surface-glass-dark px-8 py-4 text-sm font-semibold text-white border border-[oklch(0.77_0.153_226)]/30 overflow-hidden"
             >
               <span className="absolute inset-0 bg-gradient-to-r from-[oklch(0.51_0.211_263)]/20 to-[oklch(0.77_0.153_226)]/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-              <span className="relative">Get Started</span>
+              <span className="relative">{copy.secondaryCta}</span>
             </motion.a>
           </motion.div>
 
@@ -596,7 +629,7 @@ export function Hero() {
             transition={{ duration: 1, delay: 0.8, ease: [0.22, 1, 0.36, 1] }}
             className="mt-12 grid max-w-2xl grid-cols-2 gap-px overflow-hidden rounded-3xl surface-glass-dark sm:grid-cols-4"
           >
-            {STATS.map((s, index) => (
+            {copy.stats.map((s, index) => (
               <motion.div
                 key={s.label}
                 animate={isReducedMotion ? {} : {
@@ -639,7 +672,7 @@ export function Hero() {
           }}
           className="flex flex-col items-center gap-2 text-white/60"
         >
-          <span className="text-xs uppercase tracking-widest">Scroll</span>
+          <span className="text-xs uppercase tracking-widest">{copy.scroll}</span>
           <ChevronRight className="size-4 rotate-90" />
         </motion.div>
       </motion.div>

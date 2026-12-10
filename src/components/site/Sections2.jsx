@@ -8,6 +8,7 @@ import {
 import networkImg from "@/assets/network-infra.jpg"
 import securityImg from "@/assets/security-shield.jpg"
 import { Reveal, SectionHeading, Counter, GlowOrb, Eyebrow } from "./primitives"
+import { useSiteLang, SITE_COPY } from "@/lib/siteI18n"
 
 const MODULES = [
   { icon: Banknote, label: "Finance" }, { icon: Users2, label: "HR" }, { icon: Wallet, label: "Payroll" },
@@ -18,6 +19,9 @@ const MODULES = [
 ]
 
 export function Erp() {
+  const { lang } = useSiteLang()
+  const copy = SITE_COPY[lang].erp
+  const modules = MODULES.map((m, idx) => ({ ...m, label: copy.modules[idx] || m.label }))
   return (
     <section id="erp" className="relative overflow-hidden section-pad">
       <GlowOrb className="-right-40 top-24 size-[30rem] bg-secondary/10" />
@@ -25,12 +29,12 @@ export function Erp() {
         <div>
           <SectionHeading
             align="left"
-            eyebrow="ERP Solutions"
-            title={<>One platform for <span className="gradient-text">every business function</span></>}
-            description="A modular ERP suite that unifies finance, people, supply chain and customers under a single source of truth, deployed on your cloud or ours."
+            eyebrow={copy.eyebrow}
+            title={<>{copy.titleStart}<span className="gradient-text">{copy.titleAccent}</span></>}
+            description={copy.description}
           />
           <ul className="mt-8 space-y-3">
-            {["Role-based access with full audit trails", "Real-time consolidated reporting", "Multi-branch, multi-currency ready", "Open APIs for seamless integration"].map((f) => (
+            {copy.bullets.map((f) => (
               <li key={f} className="flex items-center gap-3 text-sm font-medium text-muted-foreground">
                 <span className="grid size-5 place-items-center rounded-full bg-success/15 text-success">
                   <Check className="size-3" />
@@ -40,12 +44,12 @@ export function Erp() {
             ))}
           </ul>
           <a href="#contact" className="mt-9 inline-flex items-center gap-2 rounded-full brand-gradient px-6 py-3.5 text-sm font-semibold text-white shadow-soft transition-transform hover:-translate-y-0.5">
-            Request an ERP demo <ArrowUpRight className="size-4" />
+            {copy.cta} <ArrowUpRight className="size-4" />
           </a>
         </div>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {MODULES.map((m, i) => (
+          {modules.map((m, i) => (
             <motion.div
               key={m.label}
               initial={{ opacity: 0, y: 20 }}
@@ -72,6 +76,9 @@ const NETWORK_ITEMS = [
 ]
 
 export function NetworkSection() {
+  const { lang } = useSiteLang()
+  const copy = SITE_COPY[lang].network
+  const items = NETWORK_ITEMS.map((n, idx) => ({ ...n, label: copy.items[idx] || n.label }))
   return (
     <section className="section-pad bg-card">
       <div className="container-x grid gap-16 lg:grid-cols-2 lg:items-center">
@@ -83,12 +90,12 @@ export function NetworkSection() {
         <div>
           <SectionHeading
             align="left"
-            eyebrow="Network & Infrastructure"
-            title={<>Infrastructure engineered for <span className="gradient-text">uninterrupted operations</span></>}
-            description="From structured cabling to redundant core switching and secure remote access, we design networks that stay up under real enterprise load."
+            eyebrow={copy.eyebrow}
+            title={<>{copy.titleStart}<span className="gradient-text">{copy.titleAccent}</span></>}
+            description={copy.description}
           />
           <div className="mt-10 grid grid-cols-2 gap-3">
-            {NETWORK_ITEMS.map((n, i) => (
+            {items.map((n, i) => (
               <Reveal key={n.label} delay={(i % 4) * 0.05}>
                 <div className="flex items-center gap-3 rounded-xl border border-border bg-background px-4 py-3.5 transition-colors hover:border-secondary/30">
                   <n.icon className="size-4 text-secondary" />
@@ -115,13 +122,16 @@ const SECURITY = [
 ]
 
 export function Security() {
+  const { lang } = useSiteLang()
+  const copy = SITE_COPY[lang].security
+  const items = SECURITY.map((s, idx) => ({ ...s, ...(copy.items[idx] || {}) }))
   return (
     <section id="security" className="section-pad">
       <div className="container-x">
         <SectionHeading
-          eyebrow="Cyber Security"
-          title={<>Defence engineered into <span className="gradient-text">every layer</span></>}
-          description="A managed security practice covering prevention, detection and response, so your board, regulators and customers stay confident."
+          eyebrow={copy.eyebrow}
+          title={<>{copy.titleStart}<span className="gradient-text">{copy.titleAccent}</span></>}
+          description={copy.description}
         />
         <div className="mt-16 grid gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:items-center">
           <Reveal className="relative mx-auto max-w-sm">
@@ -130,7 +140,7 @@ export function Security() {
             </div>
           </Reveal>
           <div className="grid gap-4 sm:grid-cols-2">
-            {SECURITY.map((s, i) => (
+            {items.map((s, i) => (
               <Reveal key={s.title} delay={(i % 4) * 0.07}>
                 <div className="card-lux group relative h-full rounded-2xl border border-border bg-card p-6 transition-all hover:-translate-y-1.5 hover:shadow-float">
                   <s.icon className="size-5 text-secondary/15 transition-colors group-hover:text-secondary/35" />
@@ -158,16 +168,18 @@ const PROCESS = [
 ]
 
 export function Process() {
+  const { lang } = useSiteLang()
+  const copy = SITE_COPY[lang].process
   return (
     <section id="process" className="section-pad">
       <div className="container-x">
         <SectionHeading
-          eyebrow="Our Process"
-          title={<>A delivery method that removes <span className="gradient-text">surprises</span></>}
-          description="Eight disciplined stages, transparent governance and a fixed point of accountability from first workshop to long-term support."
+          eyebrow={copy.eyebrow}
+          title={<>{copy.titleStart}<span className="gradient-text">{copy.titleAccent}</span></>}
+          description={copy.description}
         />
         <div className="mt-16 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {PROCESS.map((p, i) => (
+          {copy.items.map((p, i) => (
             <Reveal key={p.step} delay={(i % 4) * 0.08}>
               <div className="card-lux group relative h-full rounded-2xl border border-border bg-card p-6 transition-all hover:-translate-y-1.5 hover:shadow-float">
                 <span className="font-display text-4xl font-bold text-secondary/15 transition-colors group-hover:text-secondary/35">{p.step}</span>
@@ -195,16 +207,18 @@ const PROJECTS = [
 ]
 
 export function Projects() {
+  const { lang } = useSiteLang()
+  const copy = SITE_COPY[lang].projects
   return (
     <section id="portfolio" className="section-pad bg-card">
       <div className="container-x">
         <SectionHeading
-          eyebrow="Featured Projects"
-          title={<>Systems in production, <span className="gradient-text">outcomes on record</span></>}
-          description="A selection of enterprise engagements across software, data and infrastructure."
+          eyebrow={copy.eyebrow}
+          title={<>{copy.titleStart}<span className="gradient-text">{copy.titleAccent}</span></>}
+          description={copy.description}
         />
         <div className="mt-16 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {PROJECTS.map((p, i) => (
+          {copy.items.map((p, i) => (
             <Reveal key={p.title} delay={(i % 4) * 0.07}>
               <article className="card-lux group relative flex h-full flex-col overflow-hidden rounded-3xl border border-border bg-background transition-all duration-500 hover:-translate-y-2 hover:shadow-float">
                 {p.link ? (
@@ -249,11 +263,13 @@ const COUNTERS = [
 ]
 
 export function Stats() {
+  const { lang } = useSiteLang()
+  const counters = SITE_COPY[lang].stats
   return (
     <section className="relative isolate overflow-hidden brand-gradient py-20">
       <div aria-hidden className="absolute inset-0 grid-lines opacity-[0.08]" />
       <div className="container-x relative grid grid-cols-2 gap-10 md:grid-cols-6">
-        {COUNTERS.map((c, i) => (
+        {counters.map((c, i) => (
           <Reveal key={c.label} delay={i * 0.06} className="text-center">
             <p className="font-display text-3xl font-bold text-white sm:text-4xl">
               <Counter value={c.value} suffix={c.suffix} />
@@ -273,15 +289,17 @@ const TESTIMONIALS = [
 ]
 
 export function Testimonials() {
+  const { lang } = useSiteLang()
+  const copy = SITE_COPY[lang].testimonials
   return (
     <section id="testimonials" className="section-pad">
       <div className="container-x">
         <SectionHeading
-          eyebrow="Testimonials"
-          title={<>What executive teams <span className="gradient-text">tell us</span></>}
+          eyebrow={copy.eyebrow}
+          title={<>{copy.titleStart}<span className="gradient-text">{copy.titleAccent}</span></>}
         />
         <div className="mt-16 grid gap-5 lg:grid-cols-3">
-          {TESTIMONIALS.map((t, i) => (
+          {copy.items.map((t, i) => (
             <Reveal key={t.name} delay={i * 0.1}>
               <figure className="card-lux h-full rounded-3xl border border-border bg-card p-8 transition-all hover:-translate-y-1.5 hover:shadow-float">
                 <Quote className="size-7 text-secondary/30" />
@@ -307,13 +325,15 @@ export function Testimonials() {
 const TECH = ["React", "Next.js", "Go", "Node.js", "TypeScript", "PostgreSQL", "Docker", "Kubernetes", "AWS", "Azure", "Supabase", "Electron", "Flutter", "Cisco", "Fortinet", "Linux"]
 
 export function TechStack() {
+  const { lang } = useSiteLang()
+  const copy = SITE_COPY[lang].tech
   return (
     <section className="section-pad bg-card">
       <div className="container-x">
         <SectionHeading
-          eyebrow="Technology Stack"
-          title={<>Proven tools, <span className="gradient-text">deliberately chosen</span></>}
-          description="We standardise on technologies with long-term support, strong security posture and deep talent pools."
+          eyebrow={copy.eyebrow}
+          title={<>{copy.titleStart}<span className="gradient-text">{copy.titleAccent}</span></>}
+          description={copy.description}
         />
         <div className="mt-14 flex flex-wrap justify-center gap-3">
           {TECH.map((t, i) => (

@@ -1,3 +1,4 @@
+import { SiteLanguageProvider } from './lib/siteI18n'
 import { Nav } from './components/site/Nav'
 import { Hero } from './components/site/Hero'
 import { TrustedBy, About, WhyRama, Services, Industries } from './components/site/Sections1'
@@ -6,7 +7,8 @@ import { Team, Insights, Faq, CallToAction, Footer } from './components/site/Sec
 
 function App() {
   return (
-    <div className="min-h-screen bg-background">
+    <SiteLanguageProvider>
+      <div className="min-h-screen bg-background">
       <Nav />
       <main>
         <Hero />
@@ -29,7 +31,8 @@ function App() {
         <CallToAction />
       </main>
       <Footer />
-    </div>
+      </div>
+    </SiteLanguageProvider>
   )
 }
 

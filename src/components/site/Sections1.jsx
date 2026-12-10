@@ -7,6 +7,7 @@ import {
 } from "lucide-react"
 import aboutTeam from "@/assets/about-team.jpg"
 import { Reveal, SectionHeading, Counter } from "./primitives"
+import { useSiteLang, SITE_COPY } from "@/lib/siteI18n"
 
 const TRUSTED = [
   { icon: Landmark, label: "Banking Group" },
@@ -19,12 +20,18 @@ const TRUSTED = [
 ]
 
 export function TrustedBy() {
-  const items = [...TRUSTED, ...TRUSTED]
+  const { lang } = useSiteLang()
+  const copy = SITE_COPY[lang].trusted
+  const translated = TRUSTED.map((item, idx) => ({
+    ...item,
+    label: copy.items[idx] || item.label,
+  }))
+  const items = [...translated, ...translated]
   return (
     <section className="border-y border-border bg-card py-12">
       <div className="container-x">
         <p className="text-center text-xs font-semibold uppercase tracking-[0.28em] text-muted-foreground">
-          Trusted across regulated and mission-critical sectors
+          {copy.heading}
         </p>
       </div>
       <div className="mt-8 overflow-hidden [mask-image:linear-gradient(90deg,transparent,black_12%,black_88%,transparent)]">
@@ -56,6 +63,10 @@ const TIMELINE = [
 ]
 
 export function About() {
+  const { lang } = useSiteLang()
+  const copy = SITE_COPY[lang].about
+  const pillars = PILLARS.map((p, idx) => ({ ...p, ...(copy.pillars[idx] || {}) }))
+  const timeline = copy.timeline
   return (
     <section id="about" className="section-pad">
       <div className="container-x grid items-center gap-16 lg:grid-cols-2">
@@ -67,19 +78,19 @@ export function About() {
             <p className="font-display text-4xl font-bold text-secondary">
               <Counter value={40} suffix="+" />
             </p>
-            <p className="mt-1 text-sm font-semibold text-muted-foreground">Engineers, architects and security specialists</p>
+            <p className="mt-1 text-sm font-semibold text-muted-foreground">{copy.counterCaption}</p>
           </div>
         </Reveal>
 
         <div>
           <SectionHeading
             align="left"
-            eyebrow="About Rama"
-            title={<>A technology partner built for <span className="gradient-text">institutional trust</span></>}
-            description="Rama Software & IT Solutions designs, deploys and operates the systems that keep enterprises running, from ERP platforms and custom applications to structured networks, data centres and continuous security."
+            eyebrow={copy.eyebrow}
+            title={<>{copy.titleStart}<span className="gradient-text">{copy.titleAccent}</span></>}
+            description={copy.description}
           />
           <div className="mt-10 grid gap-4">
-            {PILLARS.map((p, i) => (
+            {pillars.map((p, i) => (
               <Reveal key={p.title} delay={i * 0.08}>
                 <div className="card-lux group flex gap-4 rounded-2xl border border-border bg-card p-5 transition-all hover:-translate-y-1 hover:shadow-soft">
                   <div className="grid size-11 shrink-0 place-items-center rounded-xl brand-gradient text-white">
@@ -100,7 +111,7 @@ export function About() {
         <Reveal>
           <ol className="relative grid gap-10 md:grid-cols-5">
             <div aria-hidden className="absolute left-0 right-0 top-[14px] hidden h-px bg-gradient-to-r from-transparent via-secondary/40 to-transparent md:block" />
-            {TIMELINE.map((t, i) => (
+            {timeline.map((t, i) => (
               <motion.li
                 key={t.year}
                 initial={{ opacity: 0, y: 24 }}
@@ -137,16 +148,19 @@ const WHY = [
 ]
 
 export function WhyRama() {
+  const { lang } = useSiteLang()
+  const copy = SITE_COPY[lang].why
+  const items = WHY.map((w, idx) => ({ ...w, ...(copy.items[idx] || {}) }))
   return (
     <section id="why" className="section-pad bg-card">
       <div className="container-x">
         <SectionHeading
-          eyebrow="Why Rama"
-          title={<>Chosen where reliability is <span className="gradient-text">non-negotiable</span></>}
-          description="Eight commitments that define how we engineer, deliver and support every engagement."
+          eyebrow={copy.eyebrow}
+          title={<>{copy.titleStart}<span className="gradient-text">{copy.titleAccent}</span></>}
+          description={copy.description}
         />
         <div className="mt-16 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {WHY.map((w, i) => (
+          {items.map((w, i) => (
             <Reveal key={w.title} delay={(i % 4) * 0.07}>
               <div className="card-lux group relative h-full overflow-hidden rounded-2xl border border-border bg-background p-6 transition-all duration-500 hover:-translate-y-1.5 hover:border-secondary/30 hover:shadow-float">
                 <div aria-hidden className="absolute inset-x-0 -top-24 h-24 brand-gradient opacity-0 blur-2xl transition-opacity duration-500 group-hover:opacity-40" />
@@ -182,16 +196,19 @@ const SERVICES = [
 ]
 
 export function Services() {
+  const { lang } = useSiteLang()
+  const copy = SITE_COPY[lang].services
+  const items = SERVICES.map((s, idx) => ({ ...s, ...(copy.items[idx] || {}) }))
   return (
     <section id="services" className="section-pad">
       <div className="container-x">
         <SectionHeading
-          eyebrow="Our Services"
-          title={<>One partner across the <span className="gradient-text">entire technology stack</span></>}
-          description="Software, infrastructure and security capabilities delivered by a single accountable team."
+          eyebrow={copy.eyebrow}
+          title={<>{copy.titleStart}<span className="gradient-text">{copy.titleAccent}</span></>}
+          description={copy.description}
         />
         <div className="mt-16 grid gap-px overflow-hidden rounded-3xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
-          {SERVICES.map((s, i) => (
+          {items.map((s, i) => (
             <motion.div
               key={s.title}
               initial={{ opacity: 0 }}
@@ -228,16 +245,19 @@ const INDUSTRIES = [
 ]
 
 export function Industries() {
+  const { lang } = useSiteLang()
+  const copy = SITE_COPY[lang].industries
+  const items = INDUSTRIES.map((ind, idx) => ({ ...ind, label: copy.items[idx] || ind.label }))
   return (
     <section id="industries" className="section-pad bg-card">
       <div className="container-x">
         <SectionHeading
-          eyebrow="Industries"
-          title={<>Domain depth across <span className="gradient-text">ten regulated sectors</span></>}
-          description="We speak the operational language of each industry we serve, and build to its compliance requirements."
+          eyebrow={copy.eyebrow}
+          title={<>{copy.titleStart}<span className="gradient-text">{copy.titleAccent}</span></>}
+          description={copy.description}
         />
         <div className="mt-16 grid grid-cols-2 gap-4 md:grid-cols-5">
-          {INDUSTRIES.map((ind, i) => (
+          {items.map((ind, i) => (
             <Reveal key={ind.label} delay={(i % 5) * 0.06}>
               <div className="card-lux group relative flex h-full flex-col items-center justify-center gap-4 overflow-hidden rounded-2xl border border-border bg-background px-4 py-9 text-center transition-all duration-500 hover:-translate-y-1.5 hover:shadow-float">
                 <div aria-hidden className="absolute inset-0 brand-gradient opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
