@@ -39,6 +39,53 @@ import {
   generateCommissionSummaryPDF,
 } from "@/lib/payrollUtils"
 
+// Print only a single individual payslip/voucher in an isolated window
+function printIndividualVoucher(elementId, title = "Payment Voucher") {
+  const el = document.getElementById(elementId)
+  if (!el) return
+  const printWindow = window.open("", "_blank")
+  if (!printWindow) {
+    toast.error("Please allow popups to print")
+    return
+  }
+
+  printWindow.document.write(`
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <meta charset="UTF-8" />
+        <title>${title}</title>
+        <script src="https://cdn.tailwindcss.com"></script>
+        <style>
+          @page { size: A4; margin: 10mm; }
+          body {
+            margin: 0;
+            padding: 16px;
+            background: #ffffff;
+            color: #0f172a;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+          @media print {
+            body { padding: 0; }
+          }
+        </style>
+      </head>
+      <body>
+        <div style="max-width: 780px; margin: 0 auto;">
+          ${el.outerHTML}
+        </div>
+        <script>
+          setTimeout(function() {
+            window.print();
+          }, 500);
+        </script>
+      </body>
+    </html>
+  `)
+  printWindow.document.close()
+}
+
 // Helper to generate next auto-incrementing reference code with "RAMA-" prefix for salary payments
 export function getNextPaymentReference(existingPayments = []) {
   const currentYear = new Date().getFullYear()
@@ -172,21 +219,50 @@ export default function Payroll() {
     holidayHours: 0,
   })
 
-  // 1. Fetch Employees
+  // 1. Fetch Employees (with Employee Directory local bank fallback merged)
   const { data: employees = [], isLoading: employeesLoading } = useQuery({
     queryKey: ["employees"],
     queryFn: async () => {
+      let dbEmployees = []
       try {
         const { data, error } = await supabase
           .from("employees")
           .select("*")
           .order("first_name", { ascending: true })
         if (error) throw error
-        return data || []
+        dbEmployees = data || []
       } catch (err) {
         console.warn("Could not fetch employees from Supabase:", err)
-        return []
       }
+
+      try {
+        const local = localStorage.getItem("rama_employees")
+        if (local) {
+          const parsed = JSON.parse(local)
+          if (Array.isArray(parsed)) {
+            const localMap = new Map(parsed.map((e) => [e.id, e]))
+            if (dbEmployees.length > 0) {
+              return dbEmployees.map((emp) => {
+                const localEmp = localMap.get(emp.id)
+                if (!localEmp) return emp
+                return {
+                  ...emp,
+                  payment_method: emp.payment_method || localEmp.payment_method || "bank_transfer",
+                  bank_name: emp.bank_name || localEmp.bank_name || "",
+                  account_number: emp.account_number || localEmp.account_number || "",
+                  account_holder_name: emp.account_holder_name || localEmp.account_holder_name || "",
+                  bank_branch: emp.bank_branch || localEmp.bank_branch || "",
+                }
+              })
+            }
+            return parsed
+          }
+        }
+      } catch {
+        // ignore
+      }
+
+      return dbEmployees
     },
   })
 
@@ -3159,7 +3235,8 @@ export default function Payroll() {
       ======================================================== */}
       {selectedPaymentForPayslip && (() => {
         const p = selectedPaymentForPayslip
-        const emp = p.employee
+        const directoryEmp = employees.find((e) => e.id === p.employee_id)
+        const emp = directoryEmp ? { ...(p.employee || {}), ...directoryEmp } : p.employee
         const fullName = `${emp?.first_name || ""} ${emp?.last_name || ""}`.trim() || "Employee"
         const monthName = MONTHS.find((m) => m.value === Number(p.month))?.name || `Month ${p.month}`
         const isPaid = p.payment_status === "paid"
@@ -3266,14 +3343,31 @@ export default function Payroll() {
                       PAYMENT METADATA
                     </span>
                     <p className="text-slate-700">
-                      <strong>Voucher ID:</strong> {p.id?.slice(0, 14) || "VCH-" + p.year}
-                    </p>
-                    <p className="text-slate-700">
                       <strong>Payment Date:</strong> {p.payment_date || "N/A"}
                     </p>
                     <p className="text-slate-700">
-                      <strong>Method:</strong> {p.payment_method?.replace(/_/g, " ").toUpperCase()}
+                      <strong>Method:</strong> {(p.payment_method || emp?.payment_method || "bank_transfer").replace(/_/g, " ").toUpperCase()}
                     </p>
+                    {emp?.bank_name && (
+                      <p className="text-slate-700">
+                        <strong>Bank / Provider:</strong> {emp.bank_name}
+                      </p>
+                    )}
+                    {emp?.account_number && (
+                      <p className="text-slate-700">
+                        <strong>Account No:</strong> <span className="font-mono">{emp.account_number}</span>
+                      </p>
+                    )}
+                    {emp?.account_holder_name && (
+                      <p className="text-slate-700">
+                        <strong>Account Holder:</strong> {emp.account_holder_name}
+                      </p>
+                    )}
+                    {emp?.bank_branch && (
+                      <p className="text-slate-700">
+                        <strong>Branch:</strong> {emp.bank_branch}
+                      </p>
+                    )}
                     <p className="text-slate-700">
                       <strong>Reference / TXN:</strong> {p.reference_number || (isPaid ? "TXN-VERIFIED" : "PENDING")}
                     </p>
@@ -3378,43 +3472,25 @@ export default function Payroll() {
                   </div>
                 </div>
 
-                {/* 5. SIGNATURES & OFFICIAL CHAPA (ማህተም) SECTION */}
-                <div className="pt-4 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-4 gap-4 items-center">
-                  {/* 1. Prepared by HR */}
-                  <div className="space-y-1 text-xs">
-                    <p className="font-bold text-slate-800">Prepared By:</p>
-                    <div className="h-9 border-b border-slate-300 border-dashed" />
-                    <p className="font-semibold text-slate-900 mt-1">HR & Finance Officer</p>
-                    <p className="text-[11px] text-slate-500">Rama Software</p>
-                  </div>
-
-                  {/* 2. OFFICIAL CHAPA (COMPANY STAMP / SEAL / ማህተም) PLACEHOLDER */}
-                  <div className="flex flex-col items-center justify-center text-center">
-                    <div className="size-24 rounded-full border-2 border-dashed border-blue-700 bg-blue-50/50 flex flex-col items-center justify-center p-2 text-blue-800 shadow-xs relative">
-                      {/* Inner dashed ring */}
-                      <div className="absolute inset-1 rounded-full border border-dotted border-blue-500 pointer-events-none" />
-                      <span className="text-[7.5px] font-black uppercase tracking-tight">RAMA SOFTWARE</span>
-                      <span className="text-[8px] font-black tracking-widest my-0.5 text-blue-900">★ CHAPA ★</span>
-                      <span className="text-[7.5px] font-extrabold uppercase">ማህተም / SEAL</span>
-                      <span className="text-[6.5px] text-blue-600 font-medium">OFFICIAL STAMP</span>
-                    </div>
-                    <span className="text-[8px] font-bold text-blue-700 mt-1 uppercase tracking-wider">
-                      Placeholder for Chapa
-                    </span>
-                  </div>
-
-                  {/* 3. Authorized Signature (General Manager) */}
+                {/* 5. SIGNATURES & CLEAR CHAPA SECTION */}
+                <div className="pt-4 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-6 items-end">
+                  {/* 1. Authorized Signature (General Manager) */}
                   <div className="space-y-1 text-xs">
                     <p className="font-bold text-slate-800">Authorized Signature:</p>
-                    <div className="h-9 border-b border-slate-300 border-dashed" />
-                    <p className="font-semibold text-slate-900 mt-1">General Manager</p>
-                    <p className="text-[11px] text-slate-500">Rama Software</p>
+                    <div className="h-10 border-b border-slate-300 border-dashed" />
+                    <p className="font-semibold text-slate-900 mt-1">{rulesSettings?.manager_name || "Girmawi Zekariyas"}</p>
+                    <p className="text-[11px] text-slate-500">General Manager • Rama Software</p>
                   </div>
 
-                  {/* 4. Employee Signature & Acknowledgement */}
+                  {/* 2. Clear Chapa / Stamp Area */}
+                  <div className="flex items-center justify-center">
+                    <div className="size-24 rounded-full border border-dashed border-slate-300 bg-transparent" />
+                  </div>
+
+                  {/* 3. Employee Signature & Acknowledgement */}
                   <div className="space-y-1 text-xs sm:text-right">
                     <p className="font-bold text-slate-800">Employee Signature:</p>
-                    <div className="h-9 border-b border-slate-300 border-dashed" />
+                    <div className="h-10 border-b border-slate-300 border-dashed" />
                     <p className="font-semibold text-slate-900 mt-1 truncate">{fullName}</p>
                     <p className="text-[11px] text-slate-500">Received & Signed</p>
                   </div>
@@ -3450,7 +3526,7 @@ export default function Payroll() {
                 <Button
                   variant="outline"
                   onClick={() => {
-                    window.print()
+                    printIndividualVoucher("printable-payslip", `Payslip - ${fullName}`)
                   }}
                   className="border-slate-300 text-slate-700 hover:bg-slate-100"
                 >
@@ -3663,42 +3739,25 @@ export default function Payroll() {
                   </div>
                 </div>
 
-                {/* 5. SIGNATURES & OFFICIAL CHAPA (ማህተም) SECTION */}
-                <div className="pt-4 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-4 gap-4 items-center">
-                  {/* 1. Prepared by Supervisor */}
-                  <div className="space-y-1 text-xs">
-                    <p className="font-bold text-slate-800">Prepared By:</p>
-                    <div className="h-9 border-b border-slate-300 border-dashed" />
-                    <p className="font-semibold text-slate-900 mt-1">Supervisor / Department Lead</p>
-                    <p className="text-[11px] text-slate-500">Rama Software</p>
-                  </div>
-
-                  {/* 2. OFFICIAL CHAPA (COMPANY STAMP / SEAL / ማህተም) */}
-                  <div className="flex flex-col items-center justify-center text-center">
-                    <div className="size-24 rounded-full border-2 border-dashed border-blue-700 bg-blue-50/50 flex flex-col items-center justify-center p-2 text-blue-800 shadow-xs relative">
-                      <div className="absolute inset-1 rounded-full border border-dotted border-blue-500 pointer-events-none" />
-                      <span className="text-[7.5px] font-black uppercase tracking-tight">RAMA SOFTWARE</span>
-                      <span className="text-[8px] font-black tracking-widest my-0.5 text-blue-900">★ CHAPA ★</span>
-                      <span className="text-[7.5px] font-extrabold uppercase">ማህተም / SEAL</span>
-                      <span className="text-[6.5px] text-blue-600 font-medium">OFFICIAL STAMP</span>
-                    </div>
-                    <span className="text-[8px] font-bold text-blue-700 mt-1 uppercase tracking-wider">
-                      Placeholder for Chapa
-                    </span>
-                  </div>
-
-                  {/* 3. Authorized Signature (General Manager) */}
+                {/* 5. SIGNATURES & CLEAR CHAPA SECTION */}
+                <div className="pt-4 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-6 items-end">
+                  {/* 1. Authorized Signature (General Manager) */}
                   <div className="space-y-1 text-xs">
                     <p className="font-bold text-slate-800">Authorized Signature:</p>
-                    <div className="h-9 border-b border-slate-300 border-dashed" />
-                    <p className="font-semibold text-slate-900 mt-1">General Manager</p>
-                    <p className="text-[11px] text-slate-500">Rama Software</p>
+                    <div className="h-10 border-b border-slate-300 border-dashed" />
+                    <p className="font-semibold text-slate-900 mt-1">{rulesSettings?.manager_name || "Girmawi Zekariyas"}</p>
+                    <p className="text-[11px] text-slate-500">General Manager • Rama Software</p>
                   </div>
 
-                  {/* 4. Employee Signature & Acceptance */}
+                  {/* 2. Clear Chapa / Stamp Area */}
+                  <div className="flex items-center justify-center">
+                    <div className="size-24 rounded-full border border-dashed border-slate-300 bg-transparent" />
+                  </div>
+
+                  {/* 3. Employee Signature & Acceptance */}
                   <div className="space-y-1 text-xs sm:text-right">
                     <p className="font-bold text-slate-800">Employee Signature:</p>
-                    <div className="h-9 border-b border-slate-300 border-dashed" />
+                    <div className="h-10 border-b border-slate-300 border-dashed" />
                     <p className="font-semibold text-slate-900 mt-1 truncate">{fullName}</p>
                     <p className="text-[11px] text-slate-500">Confirmed & Signed</p>
                   </div>
@@ -3720,7 +3779,7 @@ export default function Payroll() {
                 <Button
                   variant="outline"
                   onClick={() => {
-                    window.print()
+                    printIndividualVoucher("printable-overtime-voucher", `Overtime Voucher - ${fullName}`)
                   }}
                   className="border-slate-300 text-slate-700 hover:bg-slate-100"
                 >
@@ -3918,42 +3977,25 @@ export default function Payroll() {
                   </div>
                 </div>
 
-                {/* 5. SIGNATURES & OFFICIAL CHAPA (ማህተም) SECTION */}
-                <div className="pt-4 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-4 gap-4 items-center">
-                  {/* 1. Prepared by Lead */}
-                  <div className="space-y-1 text-xs">
-                    <p className="font-bold text-slate-800">Prepared By:</p>
-                    <div className="h-9 border-b border-slate-300 border-dashed" />
-                    <p className="font-semibold text-slate-900 mt-1">Sales / Project Lead</p>
-                    <p className="text-[11px] text-slate-500">Rama Software</p>
-                  </div>
-
-                  {/* 2. OFFICIAL CHAPA (COMPANY STAMP / SEAL / ማህተም) */}
-                  <div className="flex flex-col items-center justify-center text-center">
-                    <div className="size-24 rounded-full border-2 border-dashed border-blue-700 bg-blue-50/50 flex flex-col items-center justify-center p-2 text-blue-800 shadow-xs relative">
-                      <div className="absolute inset-1 rounded-full border border-dotted border-blue-500 pointer-events-none" />
-                      <span className="text-[7.5px] font-black uppercase tracking-tight">RAMA SOFTWARE</span>
-                      <span className="text-[8px] font-black tracking-widest my-0.5 text-blue-900">★ CHAPA ★</span>
-                      <span className="text-[7.5px] font-extrabold uppercase">ማህተም / SEAL</span>
-                      <span className="text-[6.5px] text-blue-600 font-medium">OFFICIAL STAMP</span>
-                    </div>
-                    <span className="text-[8px] font-bold text-blue-700 mt-1 uppercase tracking-wider">
-                      Placeholder for Chapa
-                    </span>
-                  </div>
-
-                  {/* 3. Authorized Signature (General Manager) */}
+                {/* 5. SIGNATURES & CLEAR CHAPA SECTION */}
+                <div className="pt-4 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-6 items-end">
+                  {/* 1. Authorized Signature (General Manager) */}
                   <div className="space-y-1 text-xs">
                     <p className="font-bold text-slate-800">Authorized Signature:</p>
-                    <div className="h-9 border-b border-slate-300 border-dashed" />
-                    <p className="font-semibold text-slate-900 mt-1">General Manager</p>
-                    <p className="text-[11px] text-slate-500">Rama Software</p>
+                    <div className="h-10 border-b border-slate-300 border-dashed" />
+                    <p className="font-semibold text-slate-900 mt-1">{rulesSettings?.manager_name || "Girmawi Zekariyas"}</p>
+                    <p className="text-[11px] text-slate-500">General Manager • Rama Software</p>
                   </div>
 
-                  {/* 4. Employee Signature & Acceptance */}
+                  {/* 2. Clear Chapa / Stamp Area */}
+                  <div className="flex items-center justify-center">
+                    <div className="size-24 rounded-full border border-dashed border-slate-300 bg-transparent" />
+                  </div>
+
+                  {/* 3. Employee Signature & Acceptance */}
                   <div className="space-y-1 text-xs sm:text-right">
                     <p className="font-bold text-slate-800">Employee Signature:</p>
-                    <div className="h-9 border-b border-slate-300 border-dashed" />
+                    <div className="h-10 border-b border-slate-300 border-dashed" />
                     <p className="font-semibold text-slate-900 mt-1 truncate">{fullName}</p>
                     <p className="text-[11px] text-slate-500">Acknowledged & Signed</p>
                   </div>
@@ -3975,7 +4017,7 @@ export default function Payroll() {
                 <Button
                   variant="outline"
                   onClick={() => {
-                    window.print()
+                    printIndividualVoucher("printable-commission-voucher", `Commission Voucher - ${fullName}`)
                   }}
                   className="border-slate-300 text-slate-700 hover:bg-slate-100"
                 >

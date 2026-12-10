@@ -154,6 +154,27 @@ export default function VerifyDocument() {
                   // ignore
                 }
               }
+            } else {
+              // Merge any local fallback bank details from Employee Directory
+              const localEmps = localStorage.getItem("rama_employees")
+              if (localEmps) {
+                try {
+                  const emps = JSON.parse(localEmps)
+                  const localEmp = Array.isArray(emps) ? emps.find((e) => e.id === foundPayment.employee_id) : null
+                  if (localEmp) {
+                    foundEmployee = {
+                      ...foundEmployee,
+                      payment_method: foundEmployee.payment_method || localEmp.payment_method || "bank_transfer",
+                      bank_name: foundEmployee.bank_name || localEmp.bank_name || "",
+                      account_number: foundEmployee.account_number || localEmp.account_number || "",
+                      account_holder_name: foundEmployee.account_holder_name || localEmp.account_holder_name || "",
+                      bank_branch: foundEmployee.bank_branch || localEmp.bank_branch || "",
+                    }
+                  }
+                } catch {
+                  // ignore
+                }
+              }
             }
           }
 
@@ -498,9 +519,6 @@ export default function VerifyDocument() {
                     <h2 className="text-lg sm:text-2xl font-black tracking-tight uppercase leading-tight text-white">
                       RAMA SOFTWARE & IT SOLUTIONS
                     </h2>
-                    <p className="text-xs text-slate-300 font-medium mt-0.5">
-                      Enterprise Solutions • Secure Cloud • Managed IT Services
-                    </p>
                     <p className="text-xs text-sky-300 font-semibold mt-1 flex items-center gap-2">
                       <span>Official Salary Voucher & Payslip Letter</span>
                       <span>•</span>
@@ -571,10 +589,21 @@ export default function VerifyDocument() {
                       {monthName} {payment.year} Remittance
                     </div>
                     <div className="text-xs text-slate-600 space-y-0.5">
-                      <p><span className="font-semibold text-slate-700">Voucher ID:</span> <span className="font-mono text-slate-800">{payment.id?.slice(0, 16)}...</span></p>
                       <p><span className="font-semibold text-slate-700">Scheduled Date:</span> {payment.payment_date || "N/A"}</p>
                       <p><span className="font-semibold text-slate-700">Paid Date:</span> {payment.paid_date || (isPaid ? payment.payment_date : "Pending")}</p>
-                      <p><span className="font-semibold text-slate-700">Payment Channel:</span> <span className="font-semibold text-blue-700">{payment.payment_method?.replace(/_/g, " ").toUpperCase() || "BANK TRANSFER"}</span></p>
+                      <p><span className="font-semibold text-slate-700">Payment Channel:</span> <span className="font-semibold text-blue-700">{(payment.payment_method || employee?.payment_method || "bank_transfer").replace(/_/g, " ").toUpperCase()}</span></p>
+                      {employee?.bank_name && (
+                        <p><span className="font-semibold text-slate-700">Bank / Provider:</span> {employee.bank_name}</p>
+                      )}
+                      {employee?.account_number && (
+                        <p><span className="font-semibold text-slate-700">Account Number:</span> <span className="font-mono font-semibold text-slate-800">{employee.account_number}</span></p>
+                      )}
+                      {employee?.account_holder_name && (
+                        <p><span className="font-semibold text-slate-700">Account Holder:</span> {employee.account_holder_name}</p>
+                      )}
+                      {employee?.bank_branch && (
+                        <p><span className="font-semibold text-slate-700">Branch:</span> {employee.bank_branch}</p>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -727,9 +756,9 @@ export default function VerifyDocument() {
                   </div>
                 )}
 
-                {/* Authorized Signatures & Verification Seal */}
+                {/* Authorized Signatures */}
                 <div className="pt-6 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-6 items-end">
-                  {/* Employer / Manager Signature with Stamp */}
+                  {/* Employer / Manager Signature */}
                   <div className="border border-slate-200 rounded-xl p-4 bg-slate-50/60 relative">
                     <div className="space-y-1">
                       <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">
@@ -737,20 +766,11 @@ export default function VerifyDocument() {
                       </span>
                       <div className="h-12 flex items-center">
                         <span className="font-serif italic text-lg text-slate-800 font-bold tracking-wide">
-                          {companySettings?.manager_name || "Daniel Marion"}
+                          {companySettings?.manager_name || "Girmawi Zekariyas"}
                         </span>
                       </div>
-                      <p className="text-xs font-bold text-slate-900">{companySettings?.manager_name || "Daniel Marion"}</p>
+                      <p className="text-xs font-bold text-slate-900">{companySettings?.manager_name || "Girmawi Zekariyas"}</p>
                       <p className="text-[11px] text-slate-500 font-medium">{companySettings?.manager_title || "General Manager"}, Rama Software</p>
-                    </div>
-
-                    {/* Digital Seal Stamp */}
-                    <div className="absolute right-3 bottom-3 size-16 rounded-full border-2 border-dashed border-emerald-600/40 text-emerald-700 flex flex-col items-center justify-center text-center p-1 pointer-events-none rotate-[-12deg] bg-emerald-50/40">
-                      <ShieldCheck className="size-4" />
-                      <span className="text-[7px] font-black uppercase leading-tight tracking-tight mt-0.5">
-                        RAMA SEAL
-                      </span>
-                      <span className="text-[6px] font-bold">VERIFIED</span>
                     </div>
                   </div>
 
@@ -769,16 +789,6 @@ export default function VerifyDocument() {
                       <span className="text-[10px] text-slate-400">ID: {employee?.employee_id || "STAFF"}</span>
                     </div>
                   </div>
-                </div>
-
-                {/* Footer Disclaimer & Authenticity Statement */}
-                <div className="pt-4 border-t border-slate-200 text-center space-y-1 text-[10px] text-slate-500">
-                  <p className="font-semibold text-slate-600">
-                    Rama Software & IT Solutions • Bole Road, Addis Ababa, Ethiopia • info@ramasoftware.com • +251-911-000000
-                  </p>
-                  <p>
-                    This is an official computer-generated salary payment voucher issued by Rama Software & IT Solutions. Any alteration or unauthorized reproduction of this document is strictly illegal.
-                  </p>
                 </div>
               </div>
             </div>
@@ -865,7 +875,7 @@ export default function VerifyDocument() {
                 <div className="pt-8 flex justify-between items-end border-t border-slate-100">
                   <div className="space-y-1">
                     <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">Authorized Signatory</span>
-                    <p className="font-bold text-slate-900">{officialLetter.content?.signer_name || companySettings?.manager_name || "Daniel Marion"}</p>
+                    <p className="font-bold text-slate-900">{officialLetter.content?.signer_name || companySettings?.manager_name || "Girmawi Zekariyas"}</p>
                     <p className="text-xs text-slate-500">{officialLetter.content?.signer_title || companySettings?.manager_title || "General Manager"}</p>
                   </div>
 

@@ -246,10 +246,13 @@ export async function generatePayslipPDF({ payment, employee, companySettings })
   doc.text(`Job Title: ${employee?.job_title || "Staff"}`, 18, 60)
   doc.text(`Department: ${employee?.department || "General"}`, 18, 65)
 
-  doc.text(`Voucher ID: ${payment.id?.slice(0, 13) || "VCH-" + payment.year}`, 95, 50)
-  doc.text(`Payment Date: ${payment.payment_date || new Date().toISOString().slice(0, 10)}`, 95, 55)
-  doc.text(`Payment Method: ${payment.payment_method?.replace(/_/g, " ").toUpperCase() || "BANK TRANSFER"}`, 95, 60)
-  doc.text(`Reference No: ${payment.reference_number || (isPaid ? "TXN-VERIFIED" : "PENDING")}`, 95, 65)
+  doc.text(`Payment Date: ${payment.payment_date || new Date().toISOString().slice(0, 10)}`, 95, 50)
+  doc.text(`Payment Method: ${(payment.payment_method || employee?.payment_method || "bank_transfer").replace(/_/g, " ").toUpperCase()}`, 95, 55)
+  doc.text(`Reference No: ${payment.reference_number || (isPaid ? "TXN-VERIFIED" : "PENDING")}`, 95, 60)
+  if (employee?.bank_name || employee?.account_number) {
+    const bankText = [employee?.bank_name, employee?.account_number ? `Acc: ${employee.account_number}` : ""].filter(Boolean).join(" • ")
+    doc.text(bankText.slice(0, 42), 95, 65)
+  }
 
   // 3. Functional Scannable QR Code (Opens verification URL when scanned by phone camera)
   const customBase = companySettings?.verification_base_url || companySettings?.company_website
@@ -411,78 +414,44 @@ export async function generatePayslipPDF({ payment, employee, companySettings })
     finalY += 22
   }
 
-  // 7. SIGNATURES & OFFICIAL CHAPA (ማህተም) SECTION
+  // 7. SIGNATURES & CLEAR CHAPA SECTION
   const sigY = Math.max(finalY + 8, 232)
 
-  // 1. Prepared By Line (Left)
+  // 1. Authorized Signature Line (General Manager)
   doc.setDrawColor(148, 163, 184)
   doc.setLineWidth(0.4)
-  doc.line(14, sigY + 14, 52, sigY + 14)
+  doc.line(14, sigY + 14, 68, sigY + 14)
   doc.setFontSize(7.5)
   doc.setFont(undefined, "bold")
   doc.setTextColor(51, 65, 85)
-  doc.text("Prepared By (HR):", 14, sigY + 18)
+  doc.text("Authorized Signature:", 14, sigY + 18)
   doc.setFont(undefined, "normal")
   doc.setFontSize(6.5)
   doc.setTextColor(100, 116, 139)
-  doc.text("Finance Department", 14, sigY + 22)
+  doc.text(`${companySettings?.manager_name || "Girmawi Zekariyas"} (General Manager)`, 14, sigY + 22)
 
-  // -------------------------------------------------------------
-  // 2. PLACEHOLDER FOR CHAPA / OFFICIAL COMPANY STAMP & SEAL (Center-Left)
-  // -------------------------------------------------------------
-  const chapaX = 76
+  // 2. CLEAR CHAPA / STAMP AREA (Center)
+  const chapaX = 105
   const chapaY = sigY + 7
   const chapaRadius = 12
-
-  // Outer circle in official stamp blue ink
-  doc.setDrawColor(30, 64, 175)
-  doc.setLineWidth(0.7)
-  doc.circle(chapaX, chapaY, chapaRadius, "S")
-
-  // Inner dashed circle
-  doc.setLineDashPattern([1.2, 0.8], 0)
+  doc.setDrawColor(203, 213, 225)
+  doc.setLineDashPattern([1.2, 1.2], 0)
   doc.setLineWidth(0.35)
-  doc.circle(chapaX, chapaY, chapaRadius - 1.5, "S")
-  doc.setLineDashPattern([], 0) // reset dash to solid
+  doc.circle(chapaX, chapaY, chapaRadius, "S")
+  doc.setLineDashPattern([], 0)
 
-  // Chapa typography & seal stamp placeholder
-  doc.setFontSize(5.5)
-  doc.setFont(undefined, "bold")
-  doc.setTextColor(30, 64, 175)
-  doc.text("RAMA SOFTWARE", chapaX, chapaY - 5.5, { align: "center" })
-  doc.setFontSize(6)
-  doc.text("★ CHAPA ★", chapaX, chapaY - 1, { align: "center" })
-  doc.setFontSize(5.2)
-  doc.text("ማህተም / SEAL", chapaX, chapaY + 3, { align: "center" })
-  doc.setFontSize(4.5)
-  doc.setFont(undefined, "normal")
-  doc.text("OFFICIAL STAMP", chapaX, chapaY + 6.8, { align: "center" })
-
-  // 3. Authorized Signature Line (General Manager)
+  // 3. Employee Signature Line (Received & Signed)
   doc.setDrawColor(148, 163, 184)
   doc.setLineWidth(0.4)
-  doc.line(100, sigY + 14, 142, sigY + 14)
+  doc.line(142, sigY + 14, 196, sigY + 14)
   doc.setFontSize(7.5)
   doc.setFont(undefined, "bold")
   doc.setTextColor(51, 65, 85)
-  doc.text("Authorized Signature:", 100, sigY + 18)
+  doc.text("Employee Signature:", 142, sigY + 18)
   doc.setFont(undefined, "normal")
   doc.setFontSize(6.5)
   doc.setTextColor(100, 116, 139)
-  doc.text("General Manager", 100, sigY + 22)
-
-  // 4. Employee Signature Line (Received & Signed)
-  doc.setDrawColor(148, 163, 184)
-  doc.setLineWidth(0.4)
-  doc.line(152, sigY + 14, 196, sigY + 14)
-  doc.setFontSize(7.5)
-  doc.setFont(undefined, "bold")
-  doc.setTextColor(51, 65, 85)
-  doc.text("Employee Signature:", 152, sigY + 18)
-  doc.setFont(undefined, "normal")
-  doc.setFontSize(6.5)
-  doc.setTextColor(100, 116, 139)
-  doc.text(fullName.slice(0, 24), 152, sigY + 22)
+  doc.text(fullName.slice(0, 24), 142, sigY + 22)
 
   // 8. Footer Note
   doc.setFontSize(7)
@@ -660,73 +629,44 @@ export async function generateOvertimePDF({ overtime, employee, companySettings 
   doc.setTextColor(71, 85, 105)
   doc.text(`Amount in Words: ${numberToWords(totalAmount)}`, 20, finalY + 15)
 
-  // 6. Signatures & Official Chapa Section
+  // 6. Signatures & Clear Chapa Section
   const sigY = Math.max(finalY + 28, 232)
 
-  // 1. Prepared By Line (Left)
+  // 1. Authorized Signature (General Manager)
   doc.setDrawColor(148, 163, 184)
   doc.setLineWidth(0.4)
-  doc.line(14, sigY + 14, 52, sigY + 14)
+  doc.line(14, sigY + 14, 68, sigY + 14)
   doc.setFontSize(7.5)
   doc.setFont(undefined, "bold")
   doc.setTextColor(51, 65, 85)
-  doc.text("Prepared By (Supervisor):", 14, sigY + 18)
+  doc.text("Authorized Signature:", 14, sigY + 18)
   doc.setFont(undefined, "normal")
   doc.setFontSize(6.5)
   doc.setTextColor(100, 116, 139)
-  doc.text("Operations / HR Officer", 14, sigY + 22)
+  doc.text(`${companySettings?.manager_name || "Girmawi Zekariyas"} (General Manager)`, 14, sigY + 22)
 
-  // 2. Chapa / Official Stamp Placeholder (Center)
-  const chapaX = 76
+  // 2. Clear Chapa / Stamp Area (Center)
+  const chapaX = 105
   const chapaY = sigY + 7
   const chapaRadius = 12
-
-  doc.setDrawColor(30, 64, 175)
-  doc.setLineWidth(0.7)
-  doc.circle(chapaX, chapaY, chapaRadius, "S")
-
-  doc.setLineDashPattern([1.2, 0.8], 0)
+  doc.setDrawColor(203, 213, 225)
+  doc.setLineDashPattern([1.2, 1.2], 0)
   doc.setLineWidth(0.35)
-  doc.circle(chapaX, chapaY, chapaRadius - 1.5, "S")
+  doc.circle(chapaX, chapaY, chapaRadius, "S")
   doc.setLineDashPattern([], 0)
 
-  doc.setFontSize(5.5)
-  doc.setFont(undefined, "bold")
-  doc.setTextColor(30, 64, 175)
-  doc.text("RAMA SOFTWARE", chapaX, chapaY - 5.5, { align: "center" })
-  doc.setFontSize(6)
-  doc.text("★ CHAPA ★", chapaX, chapaY - 1, { align: "center" })
-  doc.setFontSize(5.2)
-  doc.text("ማህተም / SEAL", chapaX, chapaY + 3, { align: "center" })
-  doc.setFontSize(4.5)
-  doc.setFont(undefined, "normal")
-  doc.text("OFFICIAL STAMP", chapaX, chapaY + 6.8, { align: "center" })
-
-  // 3. Authorized Signature (General Manager)
+  // 3. Employee Signature Line (Right)
   doc.setDrawColor(148, 163, 184)
   doc.setLineWidth(0.4)
-  doc.line(100, sigY + 14, 142, sigY + 14)
+  doc.line(142, sigY + 14, 196, sigY + 14)
   doc.setFontSize(7.5)
   doc.setFont(undefined, "bold")
   doc.setTextColor(51, 65, 85)
-  doc.text("Authorized Signature:", 100, sigY + 18)
+  doc.text("Employee Signature:", 142, sigY + 18)
   doc.setFont(undefined, "normal")
   doc.setFontSize(6.5)
   doc.setTextColor(100, 116, 139)
-  doc.text("General Manager", 100, sigY + 22)
-
-  // 4. Employee Signature Line (Right)
-  doc.setDrawColor(148, 163, 184)
-  doc.setLineWidth(0.4)
-  doc.line(152, sigY + 14, 196, sigY + 14)
-  doc.setFontSize(7.5)
-  doc.setFont(undefined, "bold")
-  doc.setTextColor(51, 65, 85)
-  doc.text("Employee Signature:", 152, sigY + 18)
-  doc.setFont(undefined, "normal")
-  doc.setFontSize(6.5)
-  doc.setTextColor(100, 116, 139)
-  doc.text(fullName.slice(0, 24), 152, sigY + 22)
+  doc.text(fullName.slice(0, 24), 142, sigY + 22)
 
   // 7. Footer Note
   doc.setFontSize(6.8)
@@ -899,73 +839,44 @@ export async function generateCommissionPDF({ commission, employee, companySetti
   doc.setTextColor(71, 85, 105)
   doc.text(`Amount in Words: ${numberToWords(commissionAmount)}`, 20, finalY + 15)
 
-  // 6. Signatures & Official Chapa Section
+  // 6. Signatures & Clear Chapa Section
   const sigY = Math.max(finalY + 28, 232)
 
-  // 1. Prepared By Line (Left)
+  // 1. Authorized Signature (General Manager)
   doc.setDrawColor(148, 163, 184)
   doc.setLineWidth(0.4)
-  doc.line(14, sigY + 14, 52, sigY + 14)
+  doc.line(14, sigY + 14, 68, sigY + 14)
   doc.setFontSize(7.5)
   doc.setFont(undefined, "bold")
   doc.setTextColor(51, 65, 85)
-  doc.text("Prepared By (Lead):", 14, sigY + 18)
+  doc.text("Authorized Signature:", 14, sigY + 18)
   doc.setFont(undefined, "normal")
   doc.setFontSize(6.5)
   doc.setTextColor(100, 116, 139)
-  doc.text("Sales / Project Department", 14, sigY + 22)
+  doc.text(`${companySettings?.manager_name || "Girmawi Zekariyas"} (General Manager)`, 14, sigY + 22)
 
-  // 2. Chapa / Official Stamp Placeholder (Center)
-  const chapaX = 76
+  // 2. Clear Chapa / Stamp Area (Center)
+  const chapaX = 105
   const chapaY = sigY + 7
   const chapaRadius = 12
-
-  doc.setDrawColor(30, 64, 175)
-  doc.setLineWidth(0.7)
-  doc.circle(chapaX, chapaY, chapaRadius, "S")
-
-  doc.setLineDashPattern([1.2, 0.8], 0)
+  doc.setDrawColor(203, 213, 225)
+  doc.setLineDashPattern([1.2, 1.2], 0)
   doc.setLineWidth(0.35)
-  doc.circle(chapaX, chapaY, chapaRadius - 1.5, "S")
+  doc.circle(chapaX, chapaY, chapaRadius, "S")
   doc.setLineDashPattern([], 0)
 
-  doc.setFontSize(5.5)
-  doc.setFont(undefined, "bold")
-  doc.setTextColor(30, 64, 175)
-  doc.text("RAMA SOFTWARE", chapaX, chapaY - 5.5, { align: "center" })
-  doc.setFontSize(6)
-  doc.text("★ CHAPA ★", chapaX, chapaY - 1, { align: "center" })
-  doc.setFontSize(5.2)
-  doc.text("ማህተም / SEAL", chapaX, chapaY + 3, { align: "center" })
-  doc.setFontSize(4.5)
-  doc.setFont(undefined, "normal")
-  doc.text("OFFICIAL STAMP", chapaX, chapaY + 6.8, { align: "center" })
-
-  // 3. Authorized Signature (General Manager)
+  // 3. Employee Signature Line (Right)
   doc.setDrawColor(148, 163, 184)
   doc.setLineWidth(0.4)
-  doc.line(100, sigY + 14, 142, sigY + 14)
+  doc.line(142, sigY + 14, 196, sigY + 14)
   doc.setFontSize(7.5)
   doc.setFont(undefined, "bold")
   doc.setTextColor(51, 65, 85)
-  doc.text("Authorized Signature:", 100, sigY + 18)
+  doc.text("Employee Signature:", 142, sigY + 18)
   doc.setFont(undefined, "normal")
   doc.setFontSize(6.5)
   doc.setTextColor(100, 116, 139)
-  doc.text("General Manager", 100, sigY + 22)
-
-  // 4. Employee Signature Line (Right)
-  doc.setDrawColor(148, 163, 184)
-  doc.setLineWidth(0.4)
-  doc.line(152, sigY + 14, 196, sigY + 14)
-  doc.setFontSize(7.5)
-  doc.setFont(undefined, "bold")
-  doc.setTextColor(51, 65, 85)
-  doc.text("Employee Signature:", 152, sigY + 18)
-  doc.setFont(undefined, "normal")
-  doc.setFontSize(6.5)
-  doc.setTextColor(100, 116, 139)
-  doc.text(fullName.slice(0, 24), 152, sigY + 22)
+  doc.text(fullName.slice(0, 24), 142, sigY + 22)
 
   // 7. Footer Note
   doc.setFontSize(7)
@@ -1075,22 +986,15 @@ export async function generateOvertimeSummaryPDF({ records = [], companySettings
 
   // Signatures on landscape
   const sigY = Math.max(finalY + 16, 168)
-  doc.setDrawColor(148, 163, 184)
-  doc.line(14, sigY + 10, 65, sigY + 10)
-  doc.setFontSize(7.5)
-  doc.setTextColor(51, 65, 85)
-  doc.text("Prepared By (HR & Payroll):", 14, sigY + 14)
 
-  // Seal / Stamp
+  // Clear Chapa / Stamp area
   const chapaX = 148
   const chapaY = sigY + 5
-  doc.setDrawColor(30, 64, 175)
+  doc.setDrawColor(203, 213, 225)
+  doc.setLineDashPattern([1.2, 1.2], 0)
+  doc.setLineWidth(0.35)
   doc.circle(chapaX, chapaY, 9, "S")
-  doc.setFontSize(4.8)
-  doc.setTextColor(30, 64, 175)
-  doc.text("RAMA SOFTWARE", chapaX, chapaY - 3, { align: "center" })
-  doc.text("★ CHAPA ★", chapaX, chapaY, { align: "center" })
-  doc.text("ማህተም / SEAL", chapaX, chapaY + 3.2, { align: "center" })
+  doc.setLineDashPattern([], 0)
 
   doc.setDrawColor(148, 163, 184)
   doc.line(220, sigY + 10, 275, sigY + 10)
@@ -1190,21 +1094,14 @@ export async function generateCommissionSummaryPDF({ records = [], companySettin
   doc.text(`GRAND TOTAL COMMISSIONS: ${formatCurrency(totalAmount, currency)}`, 280, finalY + 7.5, { align: "right" })
 
   const sigY = Math.max(finalY + 16, 168)
-  doc.setDrawColor(148, 163, 184)
-  doc.line(14, sigY + 10, 65, sigY + 10)
-  doc.setFontSize(7.5)
-  doc.setTextColor(51, 65, 85)
-  doc.text("Prepared By (Sales Lead):", 14, sigY + 14)
 
   const chapaX = 148
   const chapaY = sigY + 5
-  doc.setDrawColor(30, 64, 175)
+  doc.setDrawColor(203, 213, 225)
+  doc.setLineDashPattern([1.2, 1.2], 0)
+  doc.setLineWidth(0.35)
   doc.circle(chapaX, chapaY, 9, "S")
-  doc.setFontSize(4.8)
-  doc.setTextColor(30, 64, 175)
-  doc.text("RAMA SOFTWARE", chapaX, chapaY - 3, { align: "center" })
-  doc.text("★ CHAPA ★", chapaX, chapaY, { align: "center" })
-  doc.text("ማህተም / SEAL", chapaX, chapaY + 3.2, { align: "center" })
+  doc.setLineDashPattern([], 0)
 
   doc.setDrawColor(148, 163, 184)
   doc.line(220, sigY + 10, 275, sigY + 10)
