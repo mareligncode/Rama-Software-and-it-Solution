@@ -13,11 +13,12 @@ import {
   Loader2, LogOut, LayoutDashboard, CheckCircle2, Clock, Calendar,
   User, Menu, Bell, TrendingUp, CheckCircle, FileText, Settings,
   Mail, Phone, MapPin, Building, Key, Save, StickyNote, Sun, Moon,
-  Download, Eye, MessageCircle, X, Coins, Printer, Award, ShieldCheck, Landmark
+  Download, Eye, MessageCircle, X, Coins, Printer, Award, ShieldCheck, Landmark, IdCard
 } from "lucide-react"
 import Notes from "@/routes/Notes"
 import NotificationCenter from "@/components/notifications/NotificationCenter"
 import ChatApp from "@/components/chat/ChatApp"
+import EmployeeBadgeCard from "@/components/employee/EmployeeBadgeCard"
 import { useTheme } from "@/hooks/useTheme"
 import { formatCurrency, MONTHS, generatePayslipPDF, generateOvertimePDF, generateCommissionPDF } from "@/lib/payrollUtils"
 
@@ -319,6 +320,28 @@ function Dashboard({ employee, email, userId, session }) {
     enabled: !!employee?.id,
   })
 
+  // Company Settings for official ID badge branding
+  const { data: companySettings } = useQuery({
+    queryKey: ["company-settings"],
+    queryFn: async () => {
+      try {
+        const { data, error } = await supabase
+          .from("company_settings")
+          .select("*")
+          .maybeSingle()
+        if (error) throw error
+        return data || null
+      } catch {
+        try {
+          const local = localStorage.getItem("rama_company_settings")
+          return local ? JSON.parse(local) : null
+        } catch {
+          return null
+        }
+      }
+    },
+  })
+
   // Dynamic Employee Notifications
   const notifications = useMemo(() => {
     const list = []
@@ -560,6 +583,7 @@ function Dashboard({ employee, email, userId, session }) {
           <NavItem icon={Bell} label="Notifications" badge={totalUnreadNotifications} active={activeTab === "notifications"} onClick={() => setActiveTab("notifications")} sidebarOpen={sidebarOpen} />
           <NavItem icon={CheckCircle2} label="My Tasks" badge={pendingTasks} active={activeTab === "tasks"} onClick={() => setActiveTab("tasks")} sidebarOpen={sidebarOpen} />
           <NavItem icon={FileText} label="Documents" active={activeTab === "documents"} onClick={() => setActiveTab("documents")} sidebarOpen={sidebarOpen} />
+          <NavItem icon={IdCard} label="My Badge" active={activeTab === "badge"} onClick={() => setActiveTab("badge")} sidebarOpen={sidebarOpen} />
           <NavItem icon={StickyNote} label="Notes" active={activeTab === "notes"} onClick={() => setActiveTab("notes")} sidebarOpen={sidebarOpen} />
           <NavItem icon={Settings} label="Settings" active={activeTab === "settings"} onClick={() => setActiveTab("settings")} sidebarOpen={sidebarOpen} />
         </nav>
@@ -683,6 +707,9 @@ function Dashboard({ employee, email, userId, session }) {
               </TabsTrigger>
               <TabsTrigger value="documents" className="rounded-lg data-[state=active]:bg-white dark:data-[state=active]:bg-slate-700 data-[state=active]:shadow-sm whitespace-nowrap">
                 <FileText className="mr-2 size-4" /> Documents
+              </TabsTrigger>
+              <TabsTrigger value="badge" className="rounded-lg data-[state=active]:bg-white dark:data-[state=active]:bg-slate-700 data-[state=active]:shadow-sm whitespace-nowrap">
+                <IdCard className="mr-2 size-4" /> My Badge
               </TabsTrigger>
               <TabsTrigger value="salary" className="rounded-lg data-[state=active]:bg-white dark:data-[state=active]:bg-slate-700 data-[state=active]:shadow-sm whitespace-nowrap">
                 <Coins className="mr-2 size-4" /> My Salary & Payslips
@@ -870,6 +897,17 @@ function Dashboard({ employee, email, userId, session }) {
                     ))}
                   </div>
                 )}
+              </div>
+            </TabsContent>
+
+            <TabsContent value="badge" className="space-y-4">
+              <div className="bg-white dark:bg-slate-800 rounded-xl p-4 sm:p-6 shadow-sm border border-slate-200 dark:border-slate-700">
+                <EmployeeBadgeCard
+                  employee={{ ...employee, email: employee?.email || email }}
+                  companySettings={companySettings}
+                  defaultView="both"
+                  showControls={true}
+                />
               </div>
             </TabsContent>
 
@@ -1270,6 +1308,7 @@ function Dashboard({ employee, email, userId, session }) {
               <NavItem icon={Bell} label="Notifications" badge={totalUnreadNotifications} active={activeTab === "notifications"} onClick={() => { setActiveTab("notifications"); setMobileMenuOpen(false); }} sidebarOpen={true} />
               <NavItem icon={CheckCircle2} label="My Tasks" badge={pendingTasks} active={activeTab === "tasks"} onClick={() => { setActiveTab("tasks"); setMobileMenuOpen(false); }} sidebarOpen={true} />
               <NavItem icon={FileText} label="Documents" active={activeTab === "documents"} onClick={() => { setActiveTab("documents"); setMobileMenuOpen(false); }} sidebarOpen={true} />
+              <NavItem icon={IdCard} label="My Badge" active={activeTab === "badge"} onClick={() => { setActiveTab("badge"); setMobileMenuOpen(false); }} sidebarOpen={true} />
               <NavItem icon={StickyNote} label="Notes" active={activeTab === "notes"} onClick={() => { setActiveTab("notes"); setMobileMenuOpen(false); }} sidebarOpen={true} />
               <NavItem icon={Settings} label="Settings" active={activeTab === "settings"} onClick={() => { setActiveTab("settings"); setMobileMenuOpen(false); }} sidebarOpen={true} />
             </nav>

@@ -12,8 +12,9 @@ import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { 
   User, Mail, Phone, Briefcase, Calendar, MapPin, FileText, Upload, Plus, 
-  Download, Trash2, Loader2, CheckCircle2, AlertCircle, Eye
+  Download, Trash2, Loader2, CheckCircle2, AlertCircle, Eye, IdCard
 } from "lucide-react"
+import EmployeeBadgeCard from "@/components/employee/EmployeeBadgeCard"
 
 export default function EmployeeProfile() {
   const qc = useQueryClient()
@@ -35,6 +36,27 @@ export default function EmployeeProfile() {
         .order("first_name", { ascending: true })
       if (error) throw error
       return data
+    },
+  })
+
+  const { data: companySettings } = useQuery({
+    queryKey: ["company-settings"],
+    queryFn: async () => {
+      try {
+        const { data, error } = await supabase
+          .from("company_settings")
+          .select("*")
+          .maybeSingle()
+        if (error) throw error
+        return data || null
+      } catch {
+        try {
+          const local = localStorage.getItem("rama_company_settings")
+          return local ? JSON.parse(local) : null
+        } catch {
+          return null
+        }
+      }
     },
   })
 
@@ -171,8 +193,11 @@ export default function EmployeeProfile() {
 
       {selectedEmployee && (
         <Tabs defaultValue="details" className="space-y-4">
-          <TabsList className="grid w-full grid-cols-2">
+          <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="details">Employee Details</TabsTrigger>
+            <TabsTrigger value="badge">
+              <IdCard className="mr-1.5 size-4" /> ID Badge
+            </TabsTrigger>
             <TabsTrigger value="documents">Documents</TabsTrigger>
           </TabsList>
           
@@ -282,6 +307,26 @@ export default function EmployeeProfile() {
             </div>
           </TabsContent>
           
+          <TabsContent value="badge" className="space-y-4">
+            <div className="bg-white dark:bg-slate-800 rounded-lg shadow-sm border border-slate-200 dark:border-slate-700 p-6">
+              <div className="mb-4">
+                <h3 className="text-lg font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                  <IdCard className="size-5 text-[#0D3B8E] dark:text-blue-400" />
+                  Official Employee ID Badge
+                </h3>
+                <p className="text-sm text-slate-500 dark:text-slate-400">
+                  Company badge with logo, profile photo, full name, role, QR code, and authorization back side for {selectedEmployee.first_name} {selectedEmployee.last_name}.
+                </p>
+              </div>
+              <EmployeeBadgeCard
+                employee={selectedEmployee}
+                companySettings={companySettings}
+                defaultView="both"
+                showControls={true}
+              />
+            </div>
+          </TabsContent>
+
           <TabsContent value="documents" className="space-y-4">
             <div className="bg-slate-50 dark:bg-slate-900 rounded-lg p-4">
               <h3 className="font-medium text-slate-900 dark:text-white mb-3">Upload New Document</h3>

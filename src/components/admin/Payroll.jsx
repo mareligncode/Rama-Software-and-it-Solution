@@ -17,7 +17,7 @@ import {
   Calendar, Download, Printer, Filter, Settings, Percent, DollarSign,
   User, Briefcase, Building, Sparkles, RefreshCw, Moon, Sun, ChevronRight,
   TrendingUp, ArrowUpRight, Check, X, ShieldAlert, FileText, Award, HelpCircle,
-  Users, RotateCcw, ExternalLink, ShieldCheck
+  Users, RotateCcw, ExternalLink, ShieldCheck, Landmark
 } from "lucide-react"
 import { QRCodeSVG } from "qrcode.react"
 import defaultLogo from "@/assets/logo.png"
