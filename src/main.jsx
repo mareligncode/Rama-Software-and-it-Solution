@@ -19,6 +19,12 @@ import PrivacyPolicy from './routes/PrivacyPolicy.jsx'
 import TermsOfService from './routes/TermsOfService.jsx'
 import VerifyDocument from './routes/VerifyDocument.jsx'
 import ProjectControl from './routes/ProjectControl.jsx'
+import { useRouteSeo } from './hooks/useRouteSeo.js'
+
+function RouteSeoManager() {
+  useRouteSeo()
+  return null
+}
 
 // Auto-redirect path-based verification URLs to HashRouter format
 if (typeof window !== "undefined" && window.location.pathname) {
@@ -154,6 +160,7 @@ if (typeof window === "undefined" || !window.__IS_PROJECT_PAUSED__) {
     <StrictMode>
       <QueryClientProvider client={queryClient}>
         <HashRouter>
+          <RouteSeoManager />
           <ProjectPauseGate>
             <Routes>
               <Route path="/ma/yo/prote" element={<ProjectControl />} />

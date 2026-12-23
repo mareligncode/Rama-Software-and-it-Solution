@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /employee
+Disallow: /ma/yo/prote
+Disallow: /dev-toggle.html
+
+Sitemap: https://www.ramaitsolution.com/sitemap.xml

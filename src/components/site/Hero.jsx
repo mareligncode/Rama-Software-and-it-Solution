@@ -368,11 +368,13 @@ export function Hero() {
         <video
           ref={videoRef}
           src={heroVideo}
+          poster={heroDashboard}
           autoPlay
           muted
           loop
           playsInline
-          preload="auto"
+          preload="metadata"
+          aria-hidden="true"
           className="h-full w-full object-cover"
         />
       </motion.div>
